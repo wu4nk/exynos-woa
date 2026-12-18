@@ -2033,3 +2033,19 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
 - .github/workflows/s10-installer.yml: Windows runner - official S10 TWRP (hash-checked), Core tests, the S10 WinRE
   image (open fonts, validate --release), dotnet publish x64 + ARM64; a tag s10-installer-v* makes a pre-release.
   NOT run on a phone.
+
+## 2026-12-18 "dùng ngon, ổn định, bớt nóng" (user: no SIM / fingerprint; the phone now triple boots Android / iOS / Windows)
+- Triple boot = the iOS repo's layout: GPT #46 "hakios" (3 GiB) cut from the end of slot B's Windows partition (sda45
+  now ends at LBA 30449658). The installer's dual geometry (sda45 to 31236090) no longer matches: its partition stage
+  refuses on the size check (safe); a triple-boot layout is not added.
+- Touch keyboard (open item 3): SetupComplete v1.6 (Active Setup, every user at first logon), install-in-windows v1.7
+  (this user now) and the installer's PhoneSettings (default user hive): HKCU IE\Main UseSWRender 1 + TabletTip\1.7
+  TouchKeyboardTapInvoke 2 - the S10e's validated workaround (notes/touch-keyboard.md 18:27). Root cause (composition
+  frame completion on the Mali path) stays open. NOT run on the S10.
+- Idle floor (~2 W constant, notes/clocks-dvfs.md 2026-11-13): power-s10.ps1 v2.0.6 "pd" reads the PMU status
+  registers (0x15860000 + the *_STATUS offsets of Samsung's flexpmu_cal_local/cpu_exynos9820.h, SM-G973F kernel) through
+  S10eDiag peek - read only, PMU always on - and lists domains powered but unused by Windows (NPU0/1, DSPM/S, IVA, ISP*,
+  VTS, VRA2, G2D, MFC, the M4 cluster). NOT run.
+- Installer gap found: it does not install the key agent (S10eDiag + S10eAgent) nor the kit's SetupComplete extras
+  (power service, GPU final mode, audio stages, stay.flg). Next for the installer: copy the build folder's S10Prov
+  payload + setup\SetupComplete.cmd into the image as make-windows does.

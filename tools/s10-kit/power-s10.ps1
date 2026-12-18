@@ -1,5 +1,5 @@
 <#
-  power-s10.ps1 (v2.0.5) - Galaxy S10: CPU / GPU clocks and temperatures through upstream's S10ePower (ACPM client) and
+  power-s10.ps1 (v2.0.6) - Galaxy S10: CPU / GPU clocks and temperatures through upstream's S10ePower (ACPM client) and
   S10eGovernor (load-following clocks, screen-off minimum, thermal guard at 83 C). Run ON THE PHONE, PowerShell as
   Administrator, from the kit folder that holds out\S10ePower\ (build-s10.cmd v1.13+).
 
@@ -45,6 +45,10 @@
                               off at a time (Wi-Fi, Bluetooth, audio + amplifier, video decoder, USB host, touch), then
                               all of them together, baseline before and after. Charger unplugged, hands off ~13 min.
                               Every device is switched back on at the end, also on Ctrl+C or an error.
+    .\power-s10.ps1 pd        (v2.0.6) READ ONLY: which power domains of the SoC are ON (PMU status registers, read
+                              through S10eDiag; the PMU is always on, no block register is touched). The ~2 W idle
+                              floor (notes/clocks-dvfs.md 2026-11-13) is constant whatever the clocks: a block that
+                              sboot / the UEFI left powered (NPU, DSP, IVA, ISP, the M4 cluster...) would explain it.
     (v2.0.5) S10ePower version 3 also serves the camera: S10eCamera 0.13 asks it for Android's camera ISP clock levels
                               (INTCAM 640 / CAM 680 MHz, ACPM sets the voltage) while a stream runs through Samsung's
                               ISP. To update an installed S10ePower: .\power-s10.ps1 enable (status lists the ISP levels).
@@ -59,12 +63,12 @@
   Rescue if a boot goes wrong after "enable": TWRP is not needed - the services are plain services; boot, then
   .\power-s10.ps1 disable. If Windows does not come up at all: Safe Mode skips both (they are not boot-start).
 #>
-param([Parameter(Position = 0)][ValidateSet('test', 'enable', 'disable', 'status', 'gpuoc', 'cpuoc', 'drain', 'devices')][string]$Action = 'status',
+param([Parameter(Position = 0)][ValidateSet('test', 'enable', 'disable', 'status', 'gpuoc', 'cpuoc', 'drain', 'devices', 'pd')][string]$Action = 'status',
       [int]$Khz = 806000, [switch]$Off, [int]$Secs = 60, [switch]$Force)
 $ErrorActionPreference = 'Stop'
 $Report = 'C:\S10Prov\power-report.txt'
 New-Item -ItemType Directory -Force (Split-Path $Report) | Out-Null
-"power-s10.ps1 v2.0.4  $Action  $(Get-Date -Format s)" | Set-Content $Report -Encoding ascii
+"power-s10.ps1 v2.0.6  $Action  $(Get-Date -Format s)" | Set-Content $Report -Encoding ascii
 function Say($tag, $m, $c) { Write-Host "[$tag] $m" -ForegroundColor $c; "[$tag] $m" | Add-Content $Report }
 function Ok($m)   { Say ' OK ' $m Green }
 function Info($m) { Say 'INFO' $m Gray }
@@ -447,6 +451,35 @@ switch ($Action) {
     try { $end = Rate 'baseline again (drift check)' } finally { [void][S10.Es2]::SetThreadExecutionState([uint32]2147483648) }
     foreach ($d in $devs) { $s2 = (Get-PnpDevice -InstanceId $d.Id -ErrorAction SilentlyContinue).Status; if ($s2 -ne 'OK') { Warn "$($d.Name) is '$s2' - reboot" } }
     Ok 'done - send power-report.txt'
+  }
+  'pd' {
+    # PMU 0x15860000 status registers, from Samsung's GPL kernel for this SoC (SM-G973F,
+    # drivers/soc/samsung/cal-if/exynos9820/flexpmu_cal_local_exynos9820.h: each domain's *_on sequence WAITs for
+    # STATUS bit 0 = 1; flexpmu_cal_cpu_exynos9820.h: the cores' and clusters' STATUS, bit 0 = 1 powered).
+    $diagExe = 'C:\S10Prov\S10eDiag\s10ediag.exe'
+    if (-not (Test-Path $diagExe)) { Fail "no $diagExe (the key agent / S10eDiag is installed by install-in-windows.ps1)" }
+    $regs = [ordered]@{
+      'CLUSTER0_CPU0 (A55)' = 0x1004; 'CLUSTER0_CPU1 (A55)' = 0x1084; 'CLUSTER0_CPU2 (A55)' = 0x1104; 'CLUSTER0_CPU3 (A55)' = 0x1184
+      'CLUSTER0_NONCPU' = 0x1204; 'CLUSTER1_CPU0 (A75)' = 0x1304; 'CLUSTER1_CPU1 (A75)' = 0x1384
+      'CLUSTER2_CPU0 (M4)' = 0x1504; 'CLUSTER2_CPU1 (M4)' = 0x1584; 'CLUSTER2_NONCPU (M4 cluster)' = 0x1604
+      'AUD' = 0x1904; 'NPU0' = 0x1d04; 'NPU1' = 0x1d84; 'DPU' = 0x1e04; 'DSPM' = 0x1e84; 'DSPS' = 0x1f04
+      'EMBEDDED_G3D' = 0x2104; 'FSYS0A' = 0x2204; 'G2D' = 0x2304; 'G3D' = 0x2384; 'ISPHQ' = 0x2404; 'ISPLP' = 0x2484
+      'ISPPRE' = 0x2504; 'IVA' = 0x2584; 'MFC' = 0x2604; 'VTS' = 0x2a84; 'VRA2' = 0x2b04
+    }
+    $used = @{ 'CLUSTER0_NONCPU' = 1; 'DPU' = 1; 'AUD' = 1; 'G3D' = 1; 'EMBEDDED_G3D' = 1; 'FSYS0A' = 1 }
+    $on = @()
+    foreach ($k in $regs.Keys) {
+      $addr = 0x15860000 + $regs[$k]
+      $o = (Run $diagExe @('peek', ('0x{0:x}' -f $addr), '4')) -join ' '
+      if ($o -match ':\s+([0-9a-fA-F]{8})') {
+        $v = [Convert]::ToUInt32($Matches[1], 16)
+        $state = if ($v -band 1) { 'ON' } else { 'off' }
+        Info ("{0,-30} 0x{1:x8} = {2:x8}  {3}" -f $k, $addr, $v, $state)
+        if (($v -band 1) -and -not $used.ContainsKey($k) -and $k -notmatch 'CLUSTER0_CPU|CLUSTER1_CPU') { $on += $k }
+      } else { Warn "$k : no answer ($o)" }
+    }
+    if ($on.Count) { Warn ("powered but not used by Windows: {0} - candidates for the idle floor" -f ($on -join ', ')) }
+    else { Ok 'no unused domain is powered (the floor is elsewhere: PMIC rails, USB, panel, UFS link)' }
   }
   'status' {
     foreach ($s in 'S10ePower', 'S10eGovernor') {

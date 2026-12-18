@@ -1,5 +1,5 @@
 @echo off
-rem SetupComplete.cmd (Galaxy S10 kit v1.5) - Windows Setup runs this as SYSTEM at the end of the
+rem SetupComplete.cmd (Galaxy S10 kit v1.6) - Windows Setup runs this as SYSTEM at the end of the
 rem installation (C:\Windows\Setup\Scripts\). Installs the key agent the way the S10e's
 rem s10e-setupcomplete.cmd does: S10eDiag (kernel service, ALIVE GPIO reads) + S10eAgent
 rem (polls power / Bixby / volume every 25 ms, actions in C:\ProgramData\S10e\buttons.ini).
@@ -24,6 +24,11 @@ rem   battery          background work Windows does on its own, cut (MS Learn Po
 rem                    Store apps not in the background (Privacy/LetAppsRunInBackground 2 = force deny), Delivery
 rem                    Optimization without peer-to-peer (DODownloadMode 0 = HTTP only), Defender scans at 20 % average
 rem                    CPU, low priority, only when idle, no catch-up scans; battery saver from 30 %.
+rem v1.6 (2026-12-18, user: "dùng ngon, ổn định"): the touch keyboard. On the Mali GPU path its EdgeHTML UI thread
+rem                    waits forever for a composition frame report (CPaintController::CanPaintNow, notes/touch-keyboard.md
+rem                    2026-10-14) - the keyboard pops up and then takes no key. UseSWRender = 1 (EdgeHTML's software
+rem                    render) made it pop up AND type on the S10e. Set for every user at first logon (Active Setup, MS
+rem                    Learn), with TouchKeyboardTapInvoke 2 (show it on a text-field tap even in desktop mode).
 set P=C:\S10Prov
 set LOG=%P%\setupcomplete.log
 echo %date% %time% start > "%LOG%"
@@ -37,6 +42,10 @@ for %%G in (3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e 8ec4b3a5-6868-48c2-be75-4f3044b
 reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization" /v NoLockScreen /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v HibernateEnabled /t REG_DWORD /d 0 /f >> "%LOG%" 2>&1
 reg add "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >> "%LOG%" 2>&1
+set AS=HKLM\SOFTWARE\Microsoft\Active Setup\Installed Components\S10TouchKeyboard
+reg add "%AS%" /ve /t REG_SZ /d "Galaxy S10 touch keyboard" /f >> "%LOG%" 2>&1
+reg add "%AS%" /v Version /t REG_SZ /d "1,0" /f >> "%LOG%" 2>&1
+reg add "%AS%" /v StubPath /t REG_SZ /d "cmd.exe /c reg add \"HKCU\Software\Microsoft\Internet Explorer\Main\" /v UseSWRender /t REG_DWORD /d 1 /f & reg add HKCU\Software\Microsoft\TabletTip\1.7 /v TouchKeyboardTapInvoke /t REG_DWORD /d 2 /f" /f >> "%LOG%" 2>&1
 
 if not exist "%P%\S10eDiag\S10eDiag.sys" (echo no S10eDiag in %P% - keys not installed >> "%LOG%" & goto :done)
 rem S10 kit v1.6: on an UPDATE the agent is running and Windows keeps its old .exe locked - copy /y then fails

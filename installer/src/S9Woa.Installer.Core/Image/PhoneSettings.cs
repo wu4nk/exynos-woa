@@ -11,7 +11,8 @@ namespace S9Woa.Installer.Core.Image;
 /// <list type="bullet">
 /// <item>mountmgr NoAutoMount = 1: no drive letters for the ~40 Android partitions;</item>
 /// <item>HiberbootEnabled / HibernateEnabled = 0: every start is a cold start (the UEFI's boot
-/// pair expects that).</item>
+/// pair expects that);</item>
+/// <item>the touch keyboard's UseSWRender / TouchKeyboardTapInvoke for the default user (it took no key).</item>
 /// </list>
 /// Not here: the audio driver's CodecEnable (microphones). Its service key does not exist offline
 /// (drivers are staged, not installed, by DISM) and a bare service key must not be created; the
@@ -32,6 +33,11 @@ public static class PhoneSettings
             Dword(RegistryHive.System, @"ControlSet001\Control\Session Manager\Power", "HiberbootEnabled", 0),
             Dword(RegistryHive.System, @"ControlSet001\Control\Power", "HibernateEnabled", 0),
             Dword(RegistryHive.System, @"ControlSet001\Control\Power", "HibernateEnabledDefault", 0),
+            // The touch keyboard: on the Mali path its EdgeHTML UI thread waits forever for a composition frame report
+            // and takes no key; EdgeHTML's software render (UseSWRender) types (notes/touch-keyboard.md). Default
+            // user = every account OOBE creates; TouchKeyboardTapInvoke 2 opens it on a text-field tap.
+            Dword(RegistryHive.DefaultUser, @"Software\Microsoft\Internet Explorer\Main", "UseSWRender", 1),
+            Dword(RegistryHive.DefaultUser, @"Software\Microsoft\TabletTip\1.7", "TouchKeyboardTapInvoke", 2),
         ];
     }
 
