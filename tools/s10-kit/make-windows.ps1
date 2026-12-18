@@ -497,7 +497,7 @@ try {
   Copy-Item (Join-Path $PSScriptRoot 'setup') "$kit\setup" -Recurse -Force
   foreach ($f in 'install-in-windows.ps1', 'collect-logs.ps1', 'auto-install.ps1', 'kit-watch.ps1',
                'gpu-s10.ps1', 'power-s10.ps1', 'panel-s10.ps1', 'video-s10.ps1', 'gpu-validate.ps1', 'drag-probe.ps1',
-               'S10eSpeakerTrim.cs', 'stay-s10.ps1', 'perf-s10.ps1') {   # v2.4.1: speaker app source; v2.5.1: SetupComplete v1.5 runs stay-s10 on
+               'S10eSpeakerTrim.cs', 'stay-s10.ps1', 'perf-s10.ps1', 'lite-s10.ps1') {   # v2.4.1: speaker app source; v2.5.1: SetupComplete v1.5 runs stay-s10 on
     if (Test-Path (Join-Path $PSScriptRoot $f)) { Copy-Item (Join-Path $PSScriptRoot $f) $kit -Force }
   }
   # v2.4: the GPU package and the test tools / media next to the scripts that use them

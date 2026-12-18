@@ -2071,3 +2071,26 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   stays inside sda45 so Windows does not write there, but the driver fence no longer protects iOS. NOT changed.
 - Review: OfferRotation write sits after :done inside final-gpu.flg only (same block as FullAdapter) - correct scope;
   rotate-off resets to 0 first via s10erotate 0 so the session is not left rotated with no offer. NOT run on the S10.
+
+## 2026-12-18 21:16 user: "xoá tất cả các dịch vụ không dùng đi, update, security, ..., đỡ nặng với lag"
+- Basis: notes/windows-trim.md (S10e idle: Defender MsMpEng = ~3/4 of idle CPU; Tamper Protection blocks scripts by
+  design, not worked around) and tools/phone/debloat.ps1 (S10e service list).
+- tools/s10-kit/lite-s10.ps1 v1.0 (make-kit + make-windows copy it): apply / status / undo / apps.
+  apply: one-time JSON backup (C:\S10Prov\lite-backup.json: service Start values, task states, every policy value
+  or absent) -> ~60 services Start 4 (WU + WaaSMedic (protected, reported) + Edge update, telemetry/diagnostics/WER,
+  SysMain/WSearch/TrkWks, printing, maps/location/demo/Insider/wallet/parental, phone/mail sync, LAN sharing/RDP,
+  Xbox, biometrics/smart card/AllJoyn/hotspot); 25 tasks; GP values (NoAutoUpdate, ExcludeWUDriversInQualityUpdate
+  - WU must never replace the phone's drivers -, DisableOSUpgrade, DriverSearching 0, Store AutoDownload 2, Edge
+  UpdateDefault 0, AllowTelemetry 0, consumer features / ads / widgets / web search / activity off, WER off,
+  AppCompat inventory off); Defender policies + tasks ONLY when IsTamperProtected is false (else tells the user
+  to switch Tamper Protection off in Windows Security); fsutil disablelastaccess 1. Never list (audio, BT, WLAN,
+  touch keyboard TextInputManagementService, S10e*, Schedule, EventLog, AppX/ClipSVC, BITS, W32Time, Unistore/
+  UserData, CDPSvc, camsvc). Disable, not sc delete: same effect, reversible.
+  undo: restores from the backup (absent values removed), disablelastaccess 2, deletes the backup.
+  apps: Remove-AppxPackage -AllUsers + deprovision for Xbox/Teams/Clipchamp/Bing*/Solitaire/Feedback/GetHelp/Tips/
+  Maps/People/Zune/YourPhone/OfficeHub/Todos/PAD/Cortana/Copilot/Outlook/Mail/Alarms/StickyNotes/QuickAssist/
+  DevHome/Family/Widgets.
+- Checks: pwsh parse 0; JSON backup round trip (null + int values, service hashtable) tested in pwsh 7.4.
+- Review: second apply keeps the first backup (otherwise undo would restore the lite state); Defender skipped on
+  the first run is still captured in that backup. Risk accepted by the user's request: no antivirus once Defender is
+  off (said in the header and the reply). NOT run on the S10.
