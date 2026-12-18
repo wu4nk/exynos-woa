@@ -89,7 +89,13 @@ public class WinReBeyond1Tests
         Assert.Equal(256, cpio.Align);
         Assert.True(cpio.Serialize().AsSpan().SequenceEqual(plain));
 
-        var fonts = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", "tools", "twrp-winre", "fonts");
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "tools", "twrp-winre", "fonts")))
+        {
+            dir = dir.Parent;
+        }
+        Assert.NotNull(dir);
+        var fonts = Path.Combine(dir!.FullName, "tools", "twrp-winre", "fonts");
         var report = new List<string>();
         var result = new WinReTwrpBuilder().Build(baseBytes, fontsDirectory: Path.GetFullPath(fonts), report: report);
         Assert.True(result.Bytes <= WinReDevice.Beyond1Lte.RecoveryBytes);
