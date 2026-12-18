@@ -35,9 +35,23 @@ def _pad(n: int, page: int) -> int:
     return (n + page - 1) // page * page
 
 
+# Header v1 (beyond1lte TWRP 3.7.0_9-1): 0x28 = header_version 1, then after the
+# 1024-byte extra cmdline: recovery_dtbo_size u32 @0x660, recovery_dtbo_offset u64
+# @0x664, header_size u32 @0x66C (= 1648). The recovery DTBO follows the second
+# stage; mkbootimg hashes it into the id like the other sections.
+V1_HEADER_SIZE = 1648
+
+
+def _is_v1(blob: bytes) -> bool:
+    return (struct.unpack_from("<I", blob, 0x28)[0] == 1
+            and len(blob) >= 0x670
+            and struct.unpack_from("<I", blob, 0x66C)[0] == V1_HEADER_SIZE)
+
+
 @dataclass
 class BootImage:
-    """A Samsung-style (header v0 + trailing DTBH) Android boot image."""
+    """A Samsung-style Android boot image: header v0 + trailing DTBH (star2lte) or
+    header v1 + recovery DTBO (beyond1lte)."""
 
     header: bytearray
     kernel: bytes
@@ -45,6 +59,7 @@ class BootImage:
     second: bytes
     dt: bytes
     tail: bytes = b""
+    version: int = 0
 
     @property
     def page_size(self) -> int:
@@ -77,6 +92,15 @@ class BootImage:
         off += _pad(ramdisk_size, page_size)
         second = blob[off:off + second_size]
         off += _pad(second_size, page_size)
+        if _is_v1(blob):
+            dtbo_size, dtbo_off = struct.unpack_from("<IQ", blob, 0x660)
+            if dtbo_off != off:
+                raise ValueError(f"v1 recovery_dtbo at {dtbo_off}, expected {off}")
+            dt = blob[off:off + dtbo_size]
+            off += _pad(dtbo_size, page_size)
+            return cls(header=bytearray(blob[:page_size]), kernel=kernel, ramdisk=ramdisk,
+                       second=second, dt=dt, tail=blob[off:], version=1)
+
         # Header v0's 0x28 word is repurposed by Samsung as dt_size; the blob
         # that follows starts with 'DTBH'. Treating it as header_version would
         # silently drop the device trees.
@@ -107,7 +131,11 @@ class BootImage:
         struct.pack_into("<I", self.header, 0x08, len(self.kernel))
         struct.pack_into("<I", self.header, 0x10, len(self.ramdisk))
         struct.pack_into("<I", self.header, 0x18, len(self.second))
-        struct.pack_into("<I", self.header, 0x28, len(self.dt))
+        if self.version == 1:
+            off = page + sum(_pad(len(p), page) for p in (self.kernel, self.ramdisk, self.second))
+            struct.pack_into("<IQ", self.header, 0x660, len(self.dt), off)
+        else:
+            struct.pack_into("<I", self.header, 0x28, len(self.dt))
         if refresh_id:
             self.header[0x240:0x254] = self.compute_id()
             self.header[0x254:0x260] = b"\0" * 12
@@ -150,6 +178,9 @@ class CpioEntry:
 class Cpio:
     entries: list[CpioEntry] = field(default_factory=list)
     trailer: CpioEntry | None = None
+    # Archive tail alignment: 512 on star2lte; beyond1lte's TWRP 3.7.0_9-1
+    # ramdisk ends on a 256-byte boundary. Learned at parse so it round-trips.
+    align: int = 512
 
     def index(self, name: str) -> int:
         for i, e in enumerate(self.entries):
@@ -224,7 +255,13 @@ class Cpio:
                 trailer = entry
                 break
             entries.append(entry)
-        return cls(entries, trailer)
+        align = 512
+        if trailer is not None and blob[off:].strip(b"\0") == b"":
+            for a in (512, 256, 128, 64, 32, 16, 8, 4):
+                if _pad(off, a) == len(blob):
+                    align = a
+                    break
+        return cls(entries, trailer, align)
 
     def serialize(self) -> bytes:
         out = bytearray()
@@ -234,7 +271,7 @@ class Cpio:
         out += self._pack(trailer, trailer.ino)
         # The kernel's initramfs unpacker wants the archive to end on a 512-byte
         # boundary; every stock Android ramdisk is padded this way.
-        out += b"\0" * (_pad(len(out), 512) - len(out))
+        out += b"\0" * (_pad(len(out), self.align) - len(out))
         return bytes(out)
 
     @staticmethod

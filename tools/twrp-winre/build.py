@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Build the WinRE-look TWRP recovery for star2lte.
+"""Build the WinRE-look TWRP recovery for star2lte (Galaxy S9+) or, with
+--device beyond1lte, for the Galaxy S10 (devices/beyond1lte: its own WinRE pages
+and /sbin actions on the same reskin, art and fonts).
 
 Re-skins the existing, known-good recovery instead of rebuilding TWRP: the
 kernel (bar a four-byte power-off route patch), the DTBH blob, the boot header
@@ -167,29 +169,57 @@ for _r in range(1, 5):
 import mkassets  # noqa: E402
 
 THEME_W, THEME_H = 1080, 1920
-PANEL_W, PANEL_H = 1440, 2960
-_SX, _SY = PANEL_W / THEME_W, PANEL_H / THEME_H
-COG_DRAWN = mkassets.COG_PX * min(_SX, _SY)
 
 
-def _centre_xy(w_px: float, h_px: float, cx_px: float, cy_px: float) -> tuple[str, str]:
-    return (str(round((cx_px - w_px / 2) / _SX)),
-            str(round((cy_px - h_px / 2) / _SY)))
+def place_anims(panel_w: int, panel_h: int) -> None:
+    """Cog and bar placement for one panel (the variables depend on its aspect)."""
+    sx, sy = panel_w / THEME_W, panel_h / THEME_H
+    cog = mkassets.COG_PX * min(sx, sy)
+
+    def centre_xy(w_px: float, h_px: float, cx_px: float, cy_px: float) -> tuple[str, str]:
+        return (str(round((cx_px - w_px / 2) / sx)),
+                str(round((cy_px - h_px / 2) / sy)))
+
+    VARS["winre_cogs_x"], VARS["winre_cogs_y"] = centre_xy(cog, cog, panel_w / 2, panel_h / 2)
+    _, VARS["winre_cogs_wait_y"] = centre_xy(cog, cog, panel_w / 2, 880 * sy - cog / 2 - 110)
+    # Centred in the area the stock console used to fill (y 320..1280).
+    _, VARS["winre_cogs_console_y"] = centre_xy(cog, cog, panel_w / 2, 800 * sy)
+    bar_w = mkassets.BAR_W * min(sx, sy)
+    bar_h = mkassets.BAR_H * min(sx, sy)
+    VARS["winre_bar_x"], VARS["winre_bar_y"] = centre_xy(bar_w, bar_h, panel_w / 2, 1100 * sy)
 
 
-def _cog_xy(cx_px: float, cy_px: float) -> tuple[str, str]:
-    return _centre_xy(COG_DRAWN, COG_DRAWN, cx_px, cy_px)
-
-
-VARS["winre_cogs_x"], VARS["winre_cogs_y"] = _cog_xy(PANEL_W / 2, PANEL_H / 2)
-_, VARS["winre_cogs_wait_y"] = _cog_xy(PANEL_W / 2, 880 * _SY - COG_DRAWN / 2 - 110)
-# Centred in the area the stock console used to fill (y 320..1280).
-_, VARS["winre_cogs_console_y"] = _cog_xy(PANEL_W / 2, 800 * _SY)
-
-BAR_DRAWN_W = mkassets.BAR_W * min(_SX, _SY)
-BAR_DRAWN_H = mkassets.BAR_H * min(_SX, _SY)
-VARS["winre_bar_x"], VARS["winre_bar_y"] = _centre_xy(
-    BAR_DRAWN_W, BAR_DRAWN_H, PANEL_W / 2, 1100 * _SY)
+# Per-device inputs. star2lte is the reference build (unchanged behaviour).
+DEVICES: dict[str, dict] = {
+    "star2lte": {
+        "panel": (1440, 2960),
+        "recovery_bytes": 68_149_248,          # RECOVERY on star2lte
+        "theme": THEME / "winre.xml",
+        "sbin": [SBIN],
+        "shared_sbin": [],
+        "modules": ["rwd1_ack.ko", "rwd1_evidence_reader.ko", "rwd1_clear_poc.ko", "pram_smp_clear_poc.ko"],
+        "image": "star2lte-winre-recovery.img",
+        "source": "twrp-3.7.0_9-0-star2lte.img",
+        "source_sha256": None,
+    },
+    "beyond1lte": {
+        # S6E3HA9 panel; recovery = GPT entry 15 'recovery' LBA 41344..57855 x 4096
+        # (notes/data/beyond1-gpt-dualboot-20261115.bin; not moved by dual boot).
+        "panel": (1440, 3040),
+        "recovery_bytes": 67_633_152,
+        "theme": HERE / "devices" / "beyond1lte" / "winre.xml",
+        "sbin": [HERE / "devices" / "beyond1lte" / "sbin"],
+        "shared_sbin": ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"],
+        "modules": [],                         # the S9's RWD1 / P3 records do not exist on the S10
+        "image": "beyond1lte-winre-recovery-s10-0.1.img",
+        "version": "s10-0.1",                  # also in the home / install stamp of winre.xml
+        "source": "twrp-3.7.0_9-1-beyond1lte.img",
+        # dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img.sha256 (2026-12-18)
+        "source_sha256": "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c",
+    },
+}
+OPEN_FONTS = HERE / "fonts"
+place_anims(*DEVICES["star2lte"]["panel"])   # module-level defaults, as before
 
 FONT_RESOURCES = """
 		<font name="winre_h1" filename="winre-light.ttf" size="62"/>
@@ -328,13 +358,22 @@ def patch_portrait_xml(xml: str, winre: str) -> tuple[str, int]:
 
 # --------------------------------------------------------------------------
 
-def resolve_fonts(cpio: Cpio, twres: str) -> dict[str, bytes]:
+def resolve_fonts(cpio: Cpio, twres: str, open_fonts: bool = False) -> dict[str, bytes]:
     """Segoe UI from this PC's Windows (full faces) under the winre-*.ttf names.
 
+    With open_fonts, the Selawik-based faces in fonts/ (SIL OFL 1.1, OFL.txt goes
+    in with them): the only fonts a published image may carry.
     Without Segoe (a non-Windows dev box), the ramdisk's own font is placed
     under the same names so every reference still resolves; the look differs.
     """
     payload: dict[str, bytes] = {}
+    if open_fonts:
+        for dest in FONT_FILES:
+            payload[dest] = (OPEN_FONTS / dest).read_bytes()
+        payload["OFL.txt"] = (OPEN_FONTS / "OFL.txt").read_bytes()
+        log(f"  fonts     open (Selawik, SIL OFL 1.1) from {OPEN_FONTS}")
+        return payload
+
     for dest, src in FONT_FILES.items():
         p = WINDOWS_FONTS / src
         if p.exists():
@@ -395,16 +434,22 @@ def gif_gear_frames(path: Path) -> tuple[list[bytes], float]:
     return frames, sum(delays) / len(delays)
 
 
-def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
+def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "star2lte",
+          open_fonts: bool = False) -> None:
+    dev = DEVICES[device]
+    place_anims(*dev["panel"])
     outdir.mkdir(parents=True, exist_ok=True)
     report: list[str] = []
 
-    log(f"reading {source} ({source.stat().st_size:,} B)")
+    log(f"device {device}: reading {source} ({source.stat().st_size:,} B)")
     raw = source.read_bytes()
+    if dev["source_sha256"] and hashlib.sha256(raw).hexdigest() != dev["source_sha256"]:
+        raise SystemExit(f"--source is not the official {dev['source']} (sha256 mismatch)")
     boot = BootImage.parse(raw)
+    log(f"  header    v{boot.version}")
     log(f"  kernel    {len(boot.kernel):,} B")
     log(f"  ramdisk   {len(boot.ramdisk):,} B (lzma)")
-    log(f"  dtbh      {len(boot.dt):,} B")
+    log(f"  {'dtbo' if boot.version == 1 else 'dtbh'}      {len(boot.dt):,} B")
 
     if boot.serialize(refresh_id=False) != raw:
         raise SystemExit("boot image does not round-trip; refusing to build")
@@ -426,7 +471,7 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
     if cpio.get(f"{twres}/ui.xml") is None:
         raise SystemExit("no twres/ui.xml in the ramdisk")
 
-    font_payload = resolve_fonts(cpio, twres)
+    font_payload = resolve_fonts(cpio, twres, open_fonts)
 
     # Gears: the user's UpdateOS GIF if given, else the procedural frames.
     if gears is not None:
@@ -447,7 +492,7 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
     if cpio.get(f"{twres}/splash.xml") is None:
         raise SystemExit("no twres/splash.xml in the ramdisk")
 
-    winre = (THEME / "winre.xml").read_text(encoding="utf-8")
+    winre = dev["theme"].read_text(encoding="utf-8")
     ui_new, n_ui = patch_ui_xml(ui)
     portrait_new, n_portrait = patch_portrait_xml(portrait, winre)
     splash_new = patch_splash_xml((THEME / "splash.xml").read_text(encoding="utf-8"))
@@ -489,14 +534,16 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
     for dest, blob in font_payload.items():
         put(f"{twres}/fonts/{dest}", blob)
 
-    # Helper scripts.
-    for script in sorted(SBIN.glob("*.sh")):
-        put(f"sbin/{script.name}", sh(script), 0o755)
+    # Helper scripts: the device's own, plus the device-neutral ones it shares.
+    scripts = {p.name: p for d in dev["sbin"] for p in d.glob("*.sh")}
+    for name in dev["shared_sbin"]:
+        scripts.setdefault(name, SBIN / name)
+    for name in sorted(scripts):
+        put(f"sbin/{name}", sh(scripts[name]), 0o755)
 
     # GPL kernel modules (our own).
     n_mod = 0
-    for module in ("rwd1_ack.ko", "rwd1_evidence_reader.ko",
-                   "rwd1_clear_poc.ko", "pram_smp_clear_poc.ko"):
+    for module in dev["modules"]:
         mp = _find_module(module)
         if mp is not None:
             put(f"{MODULE_DIR}/{module}", mp.read_bytes(), 0o644)
@@ -516,6 +563,10 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
     marker = (f"builder={BUILDER_VERSION}\n"
               f"base_sha256={hashlib.sha256(raw).hexdigest()}\n"
               f"gears={gears_id}\n").encode()
+    if device != "star2lte" or open_fonts:   # the star2lte marker stays byte-identical
+        marker += f"device={device}\nfonts={'open' if open_fonts else 'local'}\n".encode()
+        if dev.get("version"):
+            marker += f"version={dev['version']}\n".encode()
     put(f"{twres}/winre-build.txt", marker)
 
     # ---- repack ----------------------------------------------------------
@@ -532,11 +583,11 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
         raise SystemExit("recovery partition tail is not zero fill; not safe to re-pad")
 
     img = boot.serialize(refresh_id=True, keep_tail=False)
-    if len(img) > RECOVERY_PARTITION_BYTES:
+    if len(img) > dev["recovery_bytes"]:
         raise SystemExit(
-            f"image does not fit the partition: {len(img):,} > {RECOVERY_PARTITION_BYTES:,} B")
+            f"image does not fit the partition: {len(img):,} > {dev['recovery_bytes']:,} B")
 
-    out_img = outdir / "star2lte-winre-recovery.img"
+    out_img = outdir / dev["image"]
     out_img.write_bytes(img)
     log(f"  image     {out_img} ({len(img):,} B, "
         f"sha256 {hashlib.sha256(img).hexdigest()[:16]}...)")
@@ -574,7 +625,7 @@ def build(source: Path, outdir: Path, gears: Path | None = None) -> None:
         log("  " + w)
 
 
-RECOVERY_PARTITION_BYTES = 68_149_248  # RECOVERY on star2lte
+RECOVERY_PARTITION_BYTES = DEVICES["star2lte"]["recovery_bytes"]
 
 
 def _find_module(name: str) -> Path | None:
@@ -628,10 +679,13 @@ def main() -> None:
     ap.add_argument("--outdir", type=Path, default=HERE / "work" / "out")
     ap.add_argument("--gears", type=Path, default=None,
                     help="your own UpdateOS-GearAnimation.gif (optional; never stored)")
+    ap.add_argument("--device", choices=sorted(DEVICES), default="star2lte")
+    ap.add_argument("--open-fonts", action="store_true",
+                    help="use fonts/ (Selawik, OFL) instead of this PC's Segoe UI - required for a published image")
     args = ap.parse_args()
     if args.gears is not None and not args.gears.is_file():
         raise SystemExit(f"--gears: {args.gears} not found")
-    build(args.source, args.outdir, args.gears)
+    build(args.source, args.outdir, args.gears, args.device, args.open_fonts)
 
 
 if __name__ == "__main__":

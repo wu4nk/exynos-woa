@@ -1,0 +1,163 @@
+#!/sbin/sh
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+# winre-actions.sh - the Troubleshoot actions of the Galaxy S10 (beyond1lte) WinRE
+# recovery.
+#
+#   repair-volume   unmount /data, run fsck.ntfs (ntfs-3g's ntfsfix) on the Windows
+#                   volume, remount. Only a volume that is NTFS is touched.
+#   repair-boot     fsck.fat -a on the Windows boot partition (the ESP: FAT and
+#                   holding \EFI\Microsoft\Boot\BCD). Never reformats.
+#   clear-flag      remove \WINRUN.FLG from the ESP. The UEFI (BootLogDxe, the
+#                   "boot pair", notes/beyond1-port.md 2026-11-16) leaves it before
+#                   starting Windows; after a crash, a forced reset or a cold power
+#                   on it sends the phone here once. Removing it makes the next
+#                   restart go straight to Windows.
+#   uefi-log        the last lines of \UEFILOG.TXT and its BootLog lines.
+#   stay-on         create \S10EDIAG\stay.flg: the first failed start in a row goes
+#                   back into Windows, only the second comes here (stay-s10.ps1 on).
+#   stay-off        remove it: every unclean end comes here once (the default).
+#   stay-toggle     on if it is off, off if it is on (the Advanced options tile).
+#
+# Every action prints a plain report that /sbin/winre-gui.sh streams onto the WinRE
+# output page, and saves it to <storage>/WinRE/actions-latest.txt. Nothing here
+# reformats or deletes user data.
+
+set -u
+. /sbin/s10woa-lib.sh
+
+repair_volume() {
+	echo "Repair Windows volume"
+	echo "====================="
+	echo ""
+	dev=$(windows_volume) || { echo "No NTFS Windows volume found (userdata / userdata_b). Nothing was changed."; return 1; }
+	echo "Windows volume: $dev"
+	for mp in /data /sdcard; do
+		if [ "$(grep " $mp " /proc/mounts 2>/dev/null | awk '{print $1}')" = "$dev" ] || grep -q " $mp .*fuse" /proc/mounts 2>/dev/null; then
+			umount "$mp" 2>/dev/null || umount -l "$mp" 2>/dev/null
+		fi
+	done
+	if grep -q "^$dev " /proc/mounts 2>/dev/null; then
+		echo "WARNING: the volume is still mounted; the check may refuse to run."
+	fi
+	echo ""
+	echo "-- fsck.ntfs -------------------------------------------------"
+	# ntfsfix: fixes fundamental inconsistencies, resets the journal and schedules
+	# Windows' own chkdsk. It does not delete files.
+	if command -v fsck.ntfs >/dev/null 2>&1; then
+		fsck.ntfs "$dev" 2>&1
+		rc=$?
+		echo "fsck.ntfs exit code: $rc"
+	else
+		echo "fsck.ntfs is not present in this recovery."
+		rc=127
+	fi
+	echo ""
+	if [ "$rc" = "0" ]; then
+		echo "Check complete. Windows will finish the repair on its next start."
+	else
+		echo "Check finished with warnings (code $rc). See the report above."
+	fi
+	return 0
+}
+
+repair_boot() {
+	echo "Repair boot partition"
+	echo "====================="
+	echo ""
+	command -v fsck.fat >/dev/null 2>&1 || { echo "fsck.fat is not present in this recovery."; return 1; }
+	dev=$(mount_esp) || { echo "No Windows boot partition found (FAT with \\EFI\\Microsoft\\Boot\\BCD on cache / cache_b). Nothing was changed."; return 1; }
+	echo "Boot partition (ESP): $dev"
+	umount_esp
+	echo ""
+	echo "-- fsck.fat --------------------------------------------------"
+	fsck.fat -a "$dev" 2>&1
+	echo "fsck.fat exit code: $?"
+	echo ""
+	echo "Done. The boot partition was checked in place; nothing was reformatted."
+	return 0
+}
+
+clear_flag() {
+	echo "Clear boot flag"
+	echo "==============="
+	echo ""
+	dev=$(mount_esp) || { echo "No Windows boot partition found. Nothing was changed."; return 1; }
+	echo "Boot partition (ESP): $dev"
+	if [ -f "$ESP_MNT/WINRUN.FLG" ]; then
+		rm -f "$ESP_MNT/WINRUN.FLG" && echo "Removed \\WINRUN.FLG (left by a Windows start that did not end cleanly)."
+	else
+		echo "No \\WINRUN.FLG on the boot partition: nothing to clear."
+	fi
+	[ -f "$ESP_MNT/S10EDIAG/stay.flg" ] && echo "Keep Windows after a crash: ON (\\S10EDIAG\\stay.flg)" \
+		|| echo "Keep Windows after a crash: off"
+	umount_esp
+	echo ""
+	echo "The next restart goes to Windows."
+	return 0
+}
+
+uefi_log() {
+	echo "UEFI log"
+	echo "========"
+	echo ""
+	dev=$(mount_esp) || { echo "No Windows boot partition found."; return 1; }
+	f=$ESP_MNT/UEFILOG.TXT
+	if [ ! -f "$f" ]; then
+		echo "No \\UEFILOG.TXT on $dev."
+		umount_esp
+		return 0
+	fi
+	echo "$dev: UEFILOG.TXT, $(wc -c < "$f" | tr -d ' ') bytes"
+	echo ""
+	echo "-- boot pair ---------------------------------------------------"
+	grep -a "BootLog" "$f" | tail -n 8
+	echo ""
+	echo "-- last lines --------------------------------------------------"
+	tail -n 24 "$f" | tr -d '\r'
+	cp -f "$f" "$OUT/UEFILOG.TXT" 2>/dev/null && echo "" && echo "Copied to $OUT/UEFILOG.TXT"
+	[ -f "$ESP_MNT/WINPRAM.BIN" ] && cp -f "$ESP_MNT/WINPRAM.BIN" "$OUT/WINPRAM.BIN" 2>/dev/null && echo "Copied WINPRAM.BIN"
+	umount_esp
+	return 0
+}
+
+stay() {
+	echo "Keep Windows after a crash"
+	echo "=========================="
+	echo ""
+	dev=$(mount_esp) || { echo "No Windows boot partition found. Nothing was changed."; return 1; }
+	echo "Boot partition (ESP): $dev"
+	want=$1
+	if [ "$want" = toggle ]; then
+		if [ -f "$ESP_MNT/S10EDIAG/stay.flg" ]; then want=off; else want=on; fi
+	fi
+	if [ "$want" = on ]; then
+		mkdir -p "$ESP_MNT/S10EDIAG" && : > "$ESP_MNT/S10EDIAG/stay.flg" && \
+			echo "ON: after one failed start the phone goes back into Windows; two in a row bring it here."
+	else
+		rm -f "$ESP_MNT/S10EDIAG/stay.flg"
+		echo "OFF: every Windows start that does not end cleanly brings the phone here once."
+	fi
+	umount_esp
+	return 0
+}
+
+OUT=$(pick_outdir)
+LOGFILE="$OUT/actions-latest.txt"
+
+run() {
+	case "$1" in
+		repair-volume) repair_volume ;;
+		repair-boot)   repair_boot ;;
+		clear-flag)    clear_flag ;;
+		uefi-log)      uefi_log ;;
+		stay-on)       stay on ;;
+		stay-off)      stay off ;;
+		stay-toggle)   stay toggle ;;
+		*) echo "usage: winre-actions.sh [repair-volume|repair-boot|clear-flag|uefi-log|stay-on|stay-off|stay-toggle]"; return 2 ;;
+	esac
+}
+
+run "${1:-}" 2>&1 | tee "$LOGFILE"
+echo ""
+echo "Saved: $LOGFILE"

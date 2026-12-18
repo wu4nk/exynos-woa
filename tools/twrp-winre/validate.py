@@ -41,6 +41,9 @@ RUNTIME_VARS = {
 # Android properties the install screen reads (TWRP resolves property.<name>
 # with property_get on every draw); the watcher must publish each of them.
 INSTALL_PROPS = {"s9woa.show", "s9woa.mode", "s9woa.label", "s9woa.pct", "s9woa.detail"}
+# Set once per boot by a device's postrecoveryboot.sh, before any WinRE page is
+# entered again (devices/beyond1lte: which system "Continue" starts).
+BOOT_PROPS = {"s10woa.next"}
 
 
 def page_animations(root: ET.Element) -> list[ET.Element]:
@@ -293,7 +296,7 @@ def check_install_screen(winre: ET.Element, templates: dict[str, ET.Element]) ->
              if (c.get("var1") or "").startswith("property.")}
     used |= {d.get("name")[9:] for d in winre.iter("data")
              if (d.get("name") or "").startswith("property.")}
-    for prop in sorted(used - INSTALL_PROPS):
+    for prop in sorted(used - INSTALL_PROPS - BOOT_PROPS):
         out.append(f"winre.xml: reads property '{prop}', which the watcher never sets")
 
     body = templates["winre_install_body"]

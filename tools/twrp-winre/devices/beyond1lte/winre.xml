@@ -1,0 +1,1503 @@
+<?xml version="1.0"?>
+<!--
+	SPDX-License-Identifier: BSD-2-Clause-Patent
+
+	WinRE shell for TWRP - beyond1lte (Galaxy S10 / Exynos 9820)
+
+	Derived from theme/winre.xml (star2lte); only the S10's actions differ: the
+	S10 UEFI has no MISC ticket, RWD1 or P3 records - its "come back to recovery
+	once" switch is \WINRUN.FLG on the ESP (BootLogDxe boot pair), and its crash
+	safety net is \S10EDIAG\stay.flg. The dual boot slot is changed with the
+	user's own Slot Switcher zip (Use another operating system -> TWRP Install).
+	Scripts: tools/twrp-winre/devices/beyond1lte/sbin. Panel 1440x3040.
+
+	Authored in the stock theme's 1080x1920 logical space so the untouched TWRP
+	pages keep scaling exactly as they do today; TWRP stretches this file by the
+	same factors. Animations declare retainaspect="1" (in ui.xml) so the gears
+	stay circular on the 1440x2960 panel.
+
+	'main' is the entry page TWRP always jumps to, so it is the WinRE screen; the
+	stock TWRP menu is renamed to twrp_main/twrp_main2 by the builder (see
+	reskin.xml). That also makes every stock Home button land back on WinRE
+	instead of the TWRP grid. The builder likewise hands this file the names
+	TWRP navigates to by itself - lock, singleaction_page, action_page and
+	action_complete - so those render in the WinRE look too.
+
+	Device traps encoded here, each learned the hard way (see the research
+	tools/twrp-winre README and this repo's docs):
+	  * command output only reaches the on-screen console through
+	    function="terminalcommand", never "cmd" (log only) and never
+	    "openrecoveryscript" (which reboots to Android on success);
+	  * every terminalcommand runs through /sbin/winre-gui.sh so the boot-log
+	    chatter is scrolled off first;
+	  * a var2="" compare is evaluated as false by TWRP and silently disables
+	    the condition it sits in, so none is ever written;
+	  * every winre_* page has hardware back+home handlers so no page can
+	    become a dead end;
+	  * the install screen takes its live text and progress from Android
+	    properties (%property.s9woa.*%), which TWRP re-reads on every draw, so
+	    the watcher never has to poke a GUI variable through openrecoveryscript
+	    - each such poke flashes singleaction_page. A <text> showing a property
+	    only refreshes through GUIText's shared every-fourth-update counter,
+	    which reaches every text on a page only when the page has an ODD number
+	    of visible texts: the install screen keeps five.
+-->
+<recovery>
+	<templates>
+		<!-- The body of the "Installing Windows" screen. Shared by winre_install
+		     and singleaction_page: every openrecoveryscript command passes
+		     through singleaction_page, so if one arrives while this screen is up
+		     it draws the very same pixels and the bounce cannot be seen. Every
+		     object is conditioned on s9woa.show, which the watcher sets before
+		     it raises the screen; conditions are evaluated when a page is
+		     entered, which is exactly when a bounce happens. -->
+		<template name="winre_install_body">
+			<image>
+				<condition var1="property.s9woa.show" var2="1"/>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<condition var1="property.s9woa.show" var2="1"/>
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Installing Windows</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<condition var1="property.s9woa.show" var2="1"/>
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>%property.s9woa.label%</text>
+			</text>
+			<!-- Determinate: bound straight to the installer's percentage. -->
+			<progressbar>
+				<conditions>
+					<condition var1="property.s9woa.show" var2="1"/>
+					<condition var1="property.s9woa.mode" var2="percent"/>
+				</conditions>
+				<placement x="%winre_bar_x%" y="%winre_bar_y%"/>
+				<resource empty="winre_pbar_empty" full="winre_pbar_full"/>
+				<data name="property.s9woa.pct"/>
+			</progressbar>
+			<!-- Phases with no percentage get the sweep instead. -->
+			<animation>
+				<conditions>
+					<condition var1="property.s9woa.show" var2="1"/>
+					<condition var1="property.s9woa.mode" var2="busy"/>
+				</conditions>
+				<placement x="%winre_bar_x%" y="%winre_bar_y%"/>
+				<resource name="winre_bar"/>
+				<speed fps="24" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<!-- A single '%' inside a property value is safe: gui_parse_text
+			     finds no closing '%' after it. Keep this text on its own. -->
+			<text color="%winre_text_dim%">
+				<condition var1="property.s9woa.show" var2="1"/>
+				<font resource="winre_small"/>
+				<placement x="%center_x%" y="%winre_install_detail_y%" placement="5"/>
+				<text>%property.s9woa.detail%</text>
+			</text>
+			<text color="%winre_stamp%">
+				<condition var1="property.s9woa.show" var2="1"/>
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_install_foot_y%" placement="5"/>
+				<text>Please do not disconnect the phone</text>
+			</text>
+			<text color="%winre_stamp%">
+				<condition var1="property.s9woa.show" var2="1"/>
+				<font resource="winre_small"/>
+				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
+				<text>beyond1lte | WinRE s10-0.1 | %tw_version%</text>
+			</text>
+		</template>
+	</templates>
+
+	<pages>
+		<!-- Entry point. Mirrors the stock 'main' page: reset the action
+		     variables before drawing anything. -->
+		<page name="main">
+			<action>
+				<actions>
+					<!-- 0 = never blank. TWRP only raises the lock overlay
+					     after the blank timer fires, so this is what actually
+					     keeps the lock screen away; the tap-anywhere 'lock'
+					     page below is the backstop. Set here rather than from
+					     the persisted setting, which lives on /data and is not
+					     readable until it is decrypted. -->
+					<action function="set">tw_screen_timeout_secs=0</action>
+					<action function="set">tw_clear_destination=winre_home</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</action>
+		</page>
+
+		<!-- The lock overlay TWRP raises by name when the blank timer fires
+		     (the stock swipe page is renamed to twrp_lock). It must dismiss
+		     from a touch, NOT from its own load action: TWRP runs an overlay's
+		     page actions BEFORE it pushes the overlay, so a self-dismissing
+		     page pops nothing and then sits on top as an invisible overlay that
+		     swallows every touch. Any tap, Back or Home unlocks. -->
+		<page name="lock">
+			<background color="%winre_bg%"/>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_lock_time_y%" placement="5"/>
+				<text>%tw_time%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_lock_sub_y%" placement="5"/>
+				<text>Locked</text>
+			</text>
+			<text color="%winre_stamp%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_install_foot_y%" placement="5"/>
+				<text>Tap anywhere to continue</text>
+			</text>
+
+			<button>
+				<placement x="0" y="0" w="%screen_width%" h="%screen_height%"/>
+				<fill color="%winre_clear%"/>
+				<action function="overlay"/>
+			</button>
+
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="overlay"/>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="overlay"/>
+			</action>
+		</page>
+
+		<!-- ============================== home ============================= -->
+		<page name="winre_home">
+			<background color="%winre_bg%"/>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>Choose an option</text>
+			</text>
+
+			<!-- 1 - Continue -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_go_system</action>
+			</button>
+			<image>
+				<image resource="winre_ic_continue"/>
+				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<text>Continue</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<text>Exit and continue to %property.s10woa.next%</text>
+			</text>
+
+			<!-- 2 - Use another operating system (TWRP Install page) -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">install</action>
+			</button>
+			<image>
+				<image resource="winre_ic_disk"/>
+				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<text>Use another operating system</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<text>Flash your dual boot Slot Switcher zip</text>
+			</text>
+
+			<!-- 3 - Troubleshoot -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_troubleshoot</action>
+			</button>
+			<image>
+				<image resource="winre_ic_troubleshoot"/>
+				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<text>Troubleshoot</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<text>Repair the phone, or reset tools and logs</text>
+			</text>
+
+			<!-- 4 - Turn off your PC -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_go_poweroff</action>
+			</button>
+			<image>
+				<image resource="winre_ic_poweroff"/>
+				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r4_solo_y%"/>
+				<text>Turn off your PC</text>
+			</text>
+
+			<text color="%winre_stamp%">
+				<font resource="winre_small"/>
+				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
+				<text>beyond1lte | WinRE s10-0.1 | %tw_version%</text>
+			</text>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ====================== Installing Windows ======================= -->
+		<!-- Raised and cleared by /sbin/winre-statuswatch.sh with ONE
+		     `twrp changepage=` each way. changepage is the only
+		     openrecoveryscript command TWRP serves directly on the GUI thread;
+		     every other one (`twrp set`, ...) is run as an action through
+		     singleaction_page and shows as a flash. The watcher only raises
+		     this screen over the static WinRE menus (its RAISE_PAGES), never
+		     over a running report or a confirmation.
+
+		     Everything that changes while it is up comes from Android
+		     properties the watcher sets with plain setprop from the
+		     installer's status file (/tmp/s9woa/status):
+		       s9woa.show    1 while this screen is meant to be up
+		       s9woa.mode    percent | busy (determinate bar or sweep)
+		       s9woa.label   the phase, e.g. "Copying Windows"
+		       s9woa.pct     0..100, bound to the progress bar
+		       s9woa.detail  e.g. "37% complete, 12.1 of 32.6 GB"
+		     TWRP reads property.* afresh on every draw, so the bar and the
+		     text move with no page change at all. -->
+		<page name="winre_install">
+			<background color="%winre_bg%"/>
+
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+
+			<template name="winre_install_body"/>
+
+			<!-- Always a way out, even if the watcher died: the arrow (drawn by
+			     the body) and Back/Home go to 'main'. No font on this button, so
+			     it adds no text to the page (see the odd-count rule at the top). -->
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">main</action>
+			</button>
+
+			<action>
+				<actions>
+					<!-- Keep the display awake while Windows is written. -->
+					<action function="set">tw_screen_timeout_secs=0</action>
+					<!-- GUIProgressBar leaves its slide counter uninitialised
+					     and, when it is non-zero, writes its own value back into
+					     the bound variable on every update. Any change to
+					     ui_progress_frames zeroes it, so the bar can never
+					     clobber s9woa.pct. -->
+					<action function="set">ui_progress_frames=0</action>
+				</actions>
+			</action>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- Fallback the watcher raises instead when setprop does not work on
+		     the phone (it checks at start): nothing live, just the sweep. -->
+		<page name="winre_install_static">
+			<background color="%winre_bg%"/>
+
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Installing Windows</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>Copying Windows to the phone</text>
+			</text>
+			<animation>
+				<placement x="%winre_bar_x%" y="%winre_bar_y%"/>
+				<resource name="winre_bar"/>
+				<speed fps="24" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_stamp%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_install_foot_y%" placement="5"/>
+				<text>Please do not disconnect the phone</text>
+			</text>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">main</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<action>
+				<action function="set">tw_screen_timeout_secs=0</action>
+			</action>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ============================ Troubleshoot ======================= -->
+		<page name="winre_troubleshoot">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">main</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>Troubleshoot</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_sub_y%"/>
+				<text>Repair the phone so Windows can start</text>
+			</text>
+
+			<!-- Repair Windows volume -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_troubleshoot</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh repair-volume</action>
+					<action function="set">winre_busy_title=Repairing the Windows volume</action>
+					<action function="set">winre_done_title=Windows volume checked</action>
+					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
+					<action function="set">winre_confirm_h=Repair Windows volume</action>
+					<action function="set">winre_confirm_l1=This unmounts the Windows storage and runs a filesystem</action>
+					<action function="set">winre_confirm_l2=check on it. It does not delete files, but do not</action>
+					<action function="set">winre_confirm_l3=disconnect the phone while it runs.</action>
+					<action function="set">winre_confirm_btn=Repair</action>
+					<action function="page">winre_confirm</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_repair"/>
+				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<text>Repair Windows volume</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<text>Check the NTFS filesystem Windows boots from</text>
+			</text>
+
+			<!-- Repair boot partitions -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_troubleshoot</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh repair-boot</action>
+					<action function="set">winre_busy_title=Repairing the boot partition</action>
+					<action function="set">winre_done_title=Boot partition checked</action>
+					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
+					<action function="set">winre_confirm_h=Repair boot partition</action>
+					<action function="set">winre_confirm_l1=This runs a filesystem check on the FAT boot</action>
+					<action function="set">winre_confirm_l2=partition Windows starts from. It repairs it in place</action>
+					<action function="set">winre_confirm_l3=and never reformats it.</action>
+					<action function="set">winre_confirm_btn=Repair</action>
+					<action function="page">winre_confirm</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_disk"/>
+				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<text>Repair boot partition</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<text>Check the FAT partition Windows starts from</text>
+			</text>
+
+			<!-- Clear boot flag (\WINRUN.FLG) -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_troubleshoot</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh clear-flag</action>
+					<action function="set">winre_busy_title=Clearing the boot flag</action>
+					<action function="set">winre_done_title=Boot flag cleared</action>
+					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
+					<action function="set">winre_confirm_h=Clear boot flag</action>
+					<action function="set">winre_confirm_l1=After a crash or a cold power on the firmware sends</action>
+					<action function="set">winre_confirm_l2=the phone here once. This removes the flag it left so</action>
+					<action function="set">winre_confirm_l3=the next restart goes straight to Windows.</action>
+					<action function="set">winre_confirm_btn=Clear</action>
+					<action function="page">winre_confirm</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_ticket"/>
+				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<text>Clear boot flag</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<text>Stop the phone returning here instead of Windows</text>
+			</text>
+
+			<!-- Advanced options -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_advanced</action>
+			</button>
+			<image>
+				<image resource="winre_ic_troubleshoot"/>
+				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<text>Advanced options</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<text>Diagnostics, command prompt and full TWRP</text>
+			</text>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ========================= Advanced options ===================== -->
+		<page name="winre_advanced">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_troubleshoot</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>Advanced options</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_sub_y%"/>
+				<text>Diagnostics and the full recovery toolset</text>
+			</text>
+
+			<!-- Read the UEFI log -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_advanced</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh uefi-log</action>
+					<action function="set">winre_busy_title=Reading the UEFI log</action>
+					<action function="set">winre_done_title=UEFI log</action>
+					<action function="set">winre_done_sub=Copied to /sdcard/WinRE/UEFILOG.TXT</action>
+					<action function="clear"/>
+					<action function="page">winre_run</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_check"/>
+				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<text>Read the UEFI log</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<text>What the firmware wrote on the last starts</text>
+			</text>
+
+			<!-- Collect diagnostics -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_advanced</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-debug.sh</action>
+					<action function="set">winre_busy_title=Collecting diagnostics</action>
+					<action function="set">winre_done_title=Diagnostics collected</action>
+					<action function="set">winre_done_sub=Saved to /sdcard/WinRE</action>
+					<action function="clear"/>
+					<action function="page">winre_run</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_save"/>
+				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<text>Collect diagnostics</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<text>UEFI log, dmesg, partitions and logs to /sdcard/WinRE</text>
+			</text>
+
+			<!-- Command Prompt -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_terminal_location=/tmp</action>
+					<action function="page">terminalcommand</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_debug"/>
+				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<text>Command Prompt</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<text>Full busybox shell with the recovery still running</text>
+			</text>
+
+			<!-- More options -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_advanced2</action>
+			</button>
+			<image>
+				<image resource="winre_ic_continue"/>
+				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<text>More options</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<text>Crash safety net, full TWRP, Download mode</text>
+			</text>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">winre_troubleshoot</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="winre_advanced2">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_advanced</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>More options</text>
+			</text>
+
+			<!-- Keep Windows after a crash (\S10EDIAG\stay.flg) -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_advanced2</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh stay-toggle</action>
+					<action function="set">winre_busy_title=Changing the crash safety net</action>
+					<action function="set">winre_done_title=Crash safety net changed</action>
+					<action function="set">winre_done_sub=The report says whether it is now on or off</action>
+					<action function="set">winre_confirm_h=Keep Windows after a crash</action>
+					<action function="set">winre_confirm_l1=Turns the safety net on or off. On: one failed start</action>
+					<action function="set">winre_confirm_l2=goes back into Windows, two in a row come here. Off:</action>
+					<action function="set">winre_confirm_l3=every failed start comes here once.</action>
+					<action function="set">winre_confirm_btn=Change</action>
+					<action function="page">winre_confirm</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_check"/>
+				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<text>Keep Windows after a crash</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<text>Turn the one trip to recovery on or off</text>
+			</text>
+
+			<!-- Full TWRP interface -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_clear_destination=twrp_main2</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_tools"/>
+				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<text>Full TWRP interface</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<text>Install, backup, restore, mount, partition tools</text>
+			</text>
+
+			<!-- Restart to Download mode -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_go_download</action>
+			</button>
+			<image>
+				<image resource="winre_ic_download"/>
+				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<text>Restart to Download mode</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<text>Odin / Heimdall recovery path if a flash goes wrong</text>
+			</text>
+
+			<!-- Restart to recovery (on the home screen in the star2lte build) -->
+			<button>
+				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_go_recovery</action>
+			</button>
+			<image>
+				<image resource="winre_ic_recovery"/>
+				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<text>Restart to recovery</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<text>Restart and come straight back to this screen</text>
+			</text>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">winre_advanced</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ============================ confirm =========================== -->
+		<!-- A generic confirmation. The tile that leads here has already set the
+		     winre_run action variables AND the winre_confirm_* text, so "Run"
+		     only has to navigate; nothing about the pending action lives on this
+		     page. -->
+		<page name="winre_confirm">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">%tw_back%</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>%winre_confirm_h%</text>
+			</text>
+
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_r1_y%"/>
+				<text>%winre_confirm_l1%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_p2_y%"/>
+				<text>%winre_confirm_l2%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_p3_y%"/>
+				<text>%winre_confirm_l3%</text>
+			</text>
+
+			<button>
+				<placement x="%winre_margin%" y="%winre_btn_row_y%" w="400" h="110"/>
+				<fill color="%winre_btn%"/>
+				<highlight color="%winre_btn_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>%winre_confirm_btn%</text>
+				<actions>
+					<action function="clear"/>
+					<action function="page">winre_run</action>
+				</actions>
+			</button>
+
+			<button>
+				<placement x="%winre_btn2_x%" y="%winre_btn_row_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Cancel</text>
+				<action function="page">%tw_back%</action>
+			</button>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">%tw_back%</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+		</page>
+
+		<!-- ============================== run ============================= -->
+		<!-- Runs %tw_action% and streams its stdout into the console, then hands
+		     over to winre_output once TWRP reports the operation finished. Same
+		     handshake the stock action_page uses. NEVER use openrecoveryscript
+		     here: it reboots to Android whenever the script it runs succeeds. -->
+		<page name="winre_run">
+			<background color="%winre_bg%"/>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>%winre_busy_title%</text>
+			</text>
+
+			<console>
+				<placement x="%winre_margin%" y="%winre_console_y%" w="%winre_tile_w%" h="%winre_console_h%"/>
+				<background color="%winre_console_bg%"/>
+				<color foreground="%winre_text%" background="%winre_console_bg%" scroll="%winre_console_bg%"/>
+				<font resource="winre_mono" color="%winre_text%"/>
+				<fastscroll rectcolor="%winre_text_dim%" w="24" rectw="24" recth="108"/>
+			</console>
+
+			<action>
+				<condition var1="tw_operation_state" var2="1"/>
+				<actions>
+					<action function="page">winre_output</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="0"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="1"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+					<action function="%tw_action2%">%tw_action2_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">%tw_back%</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="winre_output">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">%tw_back%</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>%winre_done_title%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_sub_y%"/>
+				<text>%winre_done_sub%</text>
+			</text>
+
+			<console>
+				<placement x="%winre_margin%" y="%winre_console_y%" w="%winre_tile_w%" h="%winre_console_h%"/>
+				<background color="%winre_console_bg%"/>
+				<color foreground="%winre_text%" background="%winre_console_bg%" scroll="%winre_console_bg%"/>
+				<font resource="winre_mono" color="%winre_text%"/>
+				<fastscroll rectcolor="%winre_text_dim%" w="24" rectw="24" recth="108"/>
+			</console>
+
+			<button>
+				<placement x="%winre_margin%" y="%winre_out_btn_y%" w="400" h="110"/>
+				<fill color="%winre_btn%"/>
+				<highlight color="%winre_btn_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Back</text>
+				<action function="page">%tw_back%</action>
+			</button>
+
+			<button>
+				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Home</text>
+				<action function="page">main</action>
+			</button>
+
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">%tw_back%</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ======================== power transitions ==================== -->
+		<page name="winre_go_system">
+			<background color="%winre_bg%"/>
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Please wait</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>Continuing to %property.s10woa.next%</text>
+			</text>
+			<!-- Restarts into the active slot's system (Windows or Android: the
+			     home tile names it, postrecoveryboot.sh sets s10woa.next). -->
+			<action>
+				<action function="reboot">system</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="winre_go_recovery">
+			<background color="%winre_bg%"/>
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Please wait</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>Restarting into recovery</text>
+			</text>
+			<action>
+				<action function="reboot">recovery</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="winre_go_poweroff">
+			<background color="%winre_bg%"/>
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Please wait</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>Turning off your PC</text>
+			</text>
+			<action>
+				<action function="reboot">poweroff</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<page name="winre_go_download">
+			<background color="%winre_bg%"/>
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Please wait</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>Restarting into Download mode</text>
+			</text>
+			<action>
+				<action function="reboot">download</action>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+
+		<!-- ================= pages TWRP navigates to itself ================ -->
+		<!-- openrecoveryscript. TWRP switches to this page by name for every
+		     ORS command except changepage/reloadtheme/dumpstrings, runs the
+		     command as %tw_action% and then returns to the page it came from
+		     (tw_action2=page). The stock page is a blue header, the TeamWin
+		     logo and a console of red and white lines - the "blink" seen over
+		     the old copy screen. Here it is black with the gears where every
+		     WinRE wait screen has them and, while the install screen is up, the
+		     install screen itself (winre_install_body), so a stray command
+		     cannot be seen at all. The action logic is the stock contract. -->
+		<page name="singleaction_page">
+			<background color="%winre_bg%"/>
+
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+
+			<template name="winre_install_body"/>
+
+			<text color="%winre_text%">
+				<condition var1="property.s9woa.show" op="!=" var2="1"/>
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>Please wait</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<condition var1="property.s9woa.show" op="!=" var2="1"/>
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>%tw_action_text1%</text>
+			</text>
+			<progressbar>
+				<condition var1="property.s9woa.show" op="!=" var2="1"/>
+				<placement x="%winre_bar_x%" y="%winre_bar_y%"/>
+				<resource empty="winre_pbar_empty" full="winre_pbar_full"/>
+				<data name="ui_progress"/>
+			</progressbar>
+
+			<action>
+				<action function="set">ui_progress_frames=0</action>
+			</action>
+
+			<action>
+				<condition var1="tw_operation_state" var2="1"/>
+				<actions>
+					<action function="set">tw_page_done=1</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="0"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="1"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+					<action function="%tw_action2%">%tw_action2_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+		</page>
+
+		<!-- Every stock operation that starts from a swipe-to-confirm (wipe,
+		     format, repair, flash image, ...) runs here: WinRE "please wait"
+		     with the operation's own title and TWRP's progress. The log is
+		     not shown while it runs; action_complete offers it afterwards. -->
+		<page name="action_page">
+			<background color="%winre_bg%"/>
+
+			<animation>
+				<placement x="%winre_cogs_x%" y="%winre_cogs_wait_y%"/>
+				<resource name="winre_cogs"/>
+				<speed fps="%winre_cogs_fps%" render="1"/>
+				<loop frame="1"/>
+			</animation>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%center_x%" y="%winre_wait_y%" placement="5"/>
+				<text>%tw_action_text1%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="%winre_wait_sub_y%" placement="5"/>
+				<text>%tw_action_text2%</text>
+			</text>
+			<progressbar>
+				<placement x="%winre_bar_x%" y="%winre_bar_y%"/>
+				<resource empty="winre_pbar_empty" full="winre_pbar_full"/>
+				<data name="ui_progress"/>
+			</progressbar>
+
+			<button>
+				<condition var1="tw_has_cancel" var2="1"/>
+				<placement x="%winre_btn_mid_x%" y="%winre_out_btn_y%" w="400" h="110"/>
+				<fill color="%winre_btn%"/>
+				<highlight color="%winre_btn_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Cancel</text>
+				<action function="%tw_cancel_action%">%tw_cancel_param%</action>
+			</button>
+
+			<action>
+				<condition var1="tw_operation_state" var2="1"/>
+				<actions>
+					<action function="page">action_complete</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="0"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<condition var1="tw_has_action2" var2="1"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+					<action function="%tw_action2%">%tw_action2_param%</action>
+				</actions>
+			</action>
+
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+		</page>
+
+		<!-- The result of a stock operation, WinRE style. The log is one tap
+		     away (the console overlay) instead of filling the screen. -->
+		<page name="action_complete">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<actions>
+					<action function="set">tw_clear_destination=%tw_back%</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>%tw_complete_text1%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<condition var1="tw_operation_status" var2="0"/>
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_sub_y%"/>
+				<text>Successful</text>
+			</text>
+			<text color="%text_fail_color%">
+				<condition var1="tw_operation_status" op="!=" var2="0"/>
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="%winre_sub_y%"/>
+				<text>Failed. Show details for what went wrong.</text>
+			</text>
+
+			<button>
+				<placement x="%winre_margin%" y="%winre_r1_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<font resource="winre_title" color="%winre_accent_text%"/>
+				<text>Show details</text>
+				<action function="overlay">slideout</action>
+			</button>
+
+			<button>
+				<placement x="%winre_margin%" y="%winre_out_btn_y%" w="400" h="110"/>
+				<fill color="%winre_btn%"/>
+				<highlight color="%winre_btn_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Back</text>
+				<actions>
+					<action function="set">tw_clear_destination=%tw_back%</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</button>
+
+			<button>
+				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Restart</text>
+				<actions>
+					<action function="set">tw_back=twrp_main2</action>
+					<action function="page">reboot_system_routine</action>
+				</actions>
+			</button>
+
+			<action>
+				<touch key="home"/>
+				<actions>
+					<action function="set">tw_clear_destination=twrp_main2</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</action>
+			<action>
+				<touch key="back"/>
+				<actions>
+					<action function="set">tw_clear_destination=%tw_back%</action>
+					<action function="page">clear_vars</action>
+				</actions>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="power+voldown"/>
+				<action function="screenshot"/>
+			</action>
+		</page>
+	</pages>
+</recovery>

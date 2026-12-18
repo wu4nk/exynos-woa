@@ -1984,3 +1984,20 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   BuildOptions; the build log carries the define for BootLogDxe, rc 0). The boot pair (WINRUN.FLG) is unchanged:
   stay-s10.ps1 on still decides the "trip to TWRP after an unclean end". Same image as the ISP node
   (notes/s10-isp.md), sha256 6b083fc0... NOT FLASHED.
+
+## 2026-12-18 WinRE-look TWRP for the S10 (user: "làm riêng một cái twrp", WinRE style like the S9+)
+- User's choices (AskUserQuestion): WinRE look like upstream's star2lte recovery; a GUI installer app later; no
+  camera in the release. Camera full-res (S10eCamera 0.13 / S10ePower v3) was never run on the phone - still open.
+- Base: official twrp-3.7.0_9-1-beyond1lte.img (dl.twrp.me, sha256 21bc9fbc...6d7b5c = the site's .sha256).
+  Boot image header v1 (0x28 = 1, recovery_dtbo 1621560 B at 55748608, header_size 1648), kernel 44.8 MB, lzma
+  ramdisk 10.9 MB, cpio 3545 entries ending on a 256-byte boundary (star2lte: 512). The stock id is not
+  sha1(kernel, ramdisk, second[, dtbo]) - not reproduced; the builder writes the mkbootimg-style id (the bootloader
+  does not check it for a custom recovery - to be confirmed by the boot).
+- tools/twrp-winre: bootimg.py v1 + learned cpio alignment (star2lte paths unchanged); build.py --device
+  {star2lte,beyond1lte} (panel 1440x3040, recovery 67,633,152 B = GPT entry 15, own theme + sbin, no modules,
+  source hash check) and --open-fonts (fonts/ Selawik + OFL.txt; marker fonts=open); validate.py accepts the boot
+  property s10woa.next. The stock reskin applied unchanged (ui.xml 31 ops, portrait.xml 10) - same TWRP 3.7.0 theme.
+- devices/beyond1lte: winre.xml (from theme/winre.xml by exact replacements) + sbin (s10woa-lib, actions, debug,
+  postrecoveryboot, rebootsystem). Detail in devices/beyond1lte/README.md.
+- Built: beyond1lte-winre-recovery-s10-0.1.img 57,780,224 B sha256 9a8c6131...2ce7; validate --release: 0 leftovers.
+  NOT booted on the phone.
