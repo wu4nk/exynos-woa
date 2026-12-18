@@ -2049,3 +2049,25 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
 - Installer gap found: it does not install the key agent (S10eDiag + S10eAgent) nor the kit's SetupComplete extras
   (power service, GPU final mode, audio stages, stay.flg). Next for the installer: copy the build folder's S10Prov
   payload + setup\SetupComplete.cmd into the image as make-windows does.
+
+## 2026-12-18 20:52 user: portrait only (no landscape); Settings / Wi-Fi / battery pages stutter, "CPU or disk not fast"
+- Rotation, read in display.c:820-828: the KMD offers Rotate90/180/270 only with Parameters\OfferRotation = 1
+  (adapter.c:24 default 0). S10 kit never wrote it (rg: only notes/HANDOFF mention it). S10e: landscape WORKS with it
+  (notes/gpu-hw-path.md 19:01, UMD 0067+); HANDOFF still lists "make OfferRotation default 1". The key agent already
+  maps Bixby long press -> s10erotate toggle (S10eAgent.c:454/572) - it got BADMODE without the offer.
+  Fix: SetupComplete v1.7 writes OfferRotation 1 with the final-gpu values; perf-s10.ps1 rotate for the running
+  install. Auto-rotate needs an accelerometer: on the S10 it sits behind the sensor hub (SSP); no Windows driver
+  exists (the iOS repo's hakios.ssp.c is the only code that talks to it) - not started.
+- Slowness, known causes (no S10 measurement yet): (1) disk - the S10 DSDT keeps UFS0 on the PARKED line 259
+  (UEFI v0.2.1+), so w43+ drivers fall back to polling (UfsAsyncReap AsyncDisabled after >64 timer completions), and
+  WU4NK kept the pre-w40 driver at the 11-11 merge (S10_KEEP_UFS): S10e numbers for that class = 50-120 MiB/s, 0.3 ms
+  per 4 KiB vs 240-500 MiB/s async on GSIV 281 (notes/app-launch-slowness.md). (2) DWM 20-34 presents/s on the S10
+  (run 32) + acrylic multi-pass frames. (3) 6 of 8 cores (no M4). Which driver the triple-boot install runs: unknown.
+- perf-s10.ps1 v1.0 (new; make-kit + make-windows copy it): check (read only: adapter, Mali Parameters, s10erotate
+  query, UFS DriverVersion, uncached 1 MiB / 64 KiB / random 4 KiB reads with page-aligned buffers, cores, plan,
+  services, Defender, top CPU 10 s -> perf-report.txt), rotate / rotate-off, smooth / smooth-off (EnableTransparency
+  0, SPI_SETCLIENTAREAANIMATION 0x1043 per MS Learn SystemParametersInfo, MinAnimate, TaskbarAnimations). pwsh parse 0.
+- Triple-boot note: UFS board 3 fence (24172350..31236090) also covers the new hakios partition (30449659..) - NTFS
+  stays inside sda45 so Windows does not write there, but the driver fence no longer protects iOS. NOT changed.
+- Review: OfferRotation write sits after :done inside final-gpu.flg only (same block as FullAdapter) - correct scope;
+  rotate-off resets to 0 first via s10erotate 0 so the session is not left rotated with no offer. NOT run on the S10.

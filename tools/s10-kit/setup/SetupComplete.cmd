@@ -1,5 +1,5 @@
 @echo off
-rem SetupComplete.cmd (Galaxy S10 kit v1.6) - Windows Setup runs this as SYSTEM at the end of the
+rem SetupComplete.cmd (Galaxy S10 kit v1.7) - Windows Setup runs this as SYSTEM at the end of the
 rem installation (C:\Windows\Setup\Scripts\). Installs the key agent the way the S10e's
 rem s10e-setupcomplete.cmd does: S10eDiag (kernel service, ALIVE GPIO reads) + S10eAgent
 rem (polls power / Bixby / volume every 25 ms, actions in C:\ProgramData\S10e\buttons.ini).
@@ -29,6 +29,10 @@ rem                    waits forever for a composition frame report (CPaintContr
 rem                    2026-10-14) - the keyboard pops up and then takes no key. UseSWRender = 1 (EdgeHTML's software
 rem                    render) made it pop up AND type on the S10e. Set for every user at first logon (Active Setup, MS
 rem                    Learn), with TouchKeyboardTapInvoke 2 (show it on a text-field tap even in desktop mode).
+rem v1.7 (2026-12-18, user: "màn hình bắt buộc dọc, không chỉnh được sang ngang"): MaliG76Wddm offers 90/180/270 only
+rem                    with Parameters\OfferRotation 1 (display.c; default 0). Landscape with it was validated on the S10e
+rem                    (notes/gpu-hw-path.md 19:01, HANDOFF item "make OfferRotation default 1"); then Bixby long press /
+rem                    s10erotate toggle / Settings > Display orientation work. Written with the other final-gpu values.
 set P=C:\S10Prov
 set LOG=%P%\setupcomplete.log
 echo %date% %time% start > "%LOG%"
@@ -68,6 +72,7 @@ reg add %GP% /v FullAdapter /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
 reg add %GP% /v GpuEnable /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
 reg add %GP% /v Wddm2 /t REG_DWORD /d 5 /f >> "%LOG%" 2>&1
 reg add %GP% /v DirectFlip /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
+reg add %GP% /v OfferRotation /t REG_DWORD /d 1 /f >> "%LOG%" 2>&1
 reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce /v S10GpuFinal /t REG_SZ /d "shutdown.exe /r /t 20 /c \"Galaxy S10: restarting once to switch the screen to the Mali GPU\"" /f >> "%LOG%" 2>&1
 echo gpu final mode written, one restart at the first logon >> "%LOG%"
 :nogpu
