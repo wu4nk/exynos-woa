@@ -1999,5 +1999,12 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   property s10woa.next. The stock reskin applied unchanged (ui.xml 31 ops, portrait.xml 10) - same TWRP 3.7.0 theme.
 - devices/beyond1lte: winre.xml (from theme/winre.xml by exact replacements) + sbin (s10woa-lib, actions, debug,
   postrecoveryboot, rebootsystem). Detail in devices/beyond1lte/README.md.
-- Built: beyond1lte-winre-recovery-s10-0.1.img 57,780,224 B sha256 9a8c6131...2ce7; validate --release: 0 leftovers.
+- Built: beyond1lte-winre-recovery-s10-0.1.img 57,780,224 B sha256 1cd1f883...; validate --release: 0 leftovers.
   NOT booted on the phone.
+- Review of ee8048c (own): (1) repair-volume only unmounted /data when /proc/mounts named the block node - an
+  ntfs-3g FUSE mount may not, and ntfsfix refuses a mounted volume -> now unmounts /sdcard and /data whenever
+  mounted (fix commit). (2) star2lte output unchanged in code paths (v0 parse, align 512 default, module-level
+  placement kept, marker unchanged unless --device/--open-fonts). (3) The C# WinReTwrpBuilder (installer) is still
+  star2lte-only: v1 + the device profile must be ported before the S10 installer can build this image itself.
+  (4) "Use another operating system" relies on the user's Slot Switcher zip; without it the Install page is only
+  TWRP's. (5) Untested on hardware: property text refresh on the home tile, ESP mount (vfat) in this TWRP kernel.

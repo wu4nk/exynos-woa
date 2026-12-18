@@ -32,8 +32,10 @@ repair_volume() {
 	echo ""
 	dev=$(windows_volume) || { echo "No NTFS Windows volume found (userdata / userdata_b). Nothing was changed."; return 1; }
 	echo "Windows volume: $dev"
-	for mp in /data /sdcard; do
-		if [ "$(grep " $mp " /proc/mounts 2>/dev/null | awk '{print $1}')" = "$dev" ] || grep -q " $mp .*fuse" /proc/mounts 2>/dev/null; then
+	# /data may be the ntfs-3g FUSE mount (its source is not always the block
+	# node), so /sdcard and /data are unmounted whenever they are mounted.
+	for mp in /sdcard /data; do
+		if grep -q " $mp " /proc/mounts 2>/dev/null; then
 			umount "$mp" 2>/dev/null || umount -l "$mp" 2>/dev/null
 		fi
 	done
