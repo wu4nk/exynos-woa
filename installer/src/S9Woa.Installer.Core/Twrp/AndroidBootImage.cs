@@ -6,7 +6,7 @@ namespace S9Woa.Installer.Core.Twrp;
 
 /// <summary>
 /// A Samsung-style Android boot image (header v0 with a trailing DTBH device-tree
-/// blob), parsed and re-serialised entirely in memory. The kernel, ramdisk,
+/// blob, or header v1 with a recovery DTBO), parsed and re-serialised entirely in memory. The kernel, ramdisk,
 /// second stage and device-tree are preserved byte-for-byte unless deliberately
 /// replaced, which is what lets the builder assert that only the ramdisk (and the
 /// four-byte power-off patch) changed. This mirrors the reference Python
@@ -21,7 +21,7 @@ public sealed class AndroidBootImage
 
     private readonly byte[] _header;
 
-    private AndroidBootImage(byte[] header, byte[] kernel, byte[] ramdisk, byte[] second, byte[] dt, byte[] tail)
+    private AndroidBootImage(byte[] header, byte[] kernel, byte[] ramdisk, byte[] second, byte[] dt, byte[] tail, int version)
     {
         _header = header;
         Kernel = kernel;
@@ -29,7 +29,21 @@ public sealed class AndroidBootImage
         Second = second;
         Dt = dt;
         Tail = tail;
+        HeaderVersion = version;
     }
+
+    /// <summary>0 = Samsung v0 with a trailing DTBH (star2lte); 1 = header v1 whose
+    /// <see cref="Dt"/> is the recovery DTBO (beyond1lte TWRP 3.7.0_9-1).</summary>
+    public int HeaderVersion { get; }
+
+    /// <summary>Header v1: 0x28 = 1, recovery_dtbo_size u32 @0x660, offset u64 @0x664,
+    /// header_size u32 @0x66C = 1648.</summary>
+    private const int V1HeaderSize = 1648;
+
+    private static bool IsV1(byte[] blob) =>
+        blob.Length >= 0x670
+        && BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(0x28)) == 1
+        && BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(0x66C)) == V1HeaderSize;
 
     public byte[] Kernel { get; set; }
     public byte[] Ramdisk { get; set; }
@@ -65,10 +79,21 @@ public sealed class AndroidBootImage
         var kernel = Slice(blob, ref off, kernelSize, pageSize);
         var ramdisk = Slice(blob, ref off, ramdiskSize, pageSize);
         var second = Slice(blob, ref off, secondSize, pageSize);
+        var version = 0;
+        if (IsV1(blob))
+        {
+            dtSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(0x660));
+            var dtOff = (long)BinaryPrimitives.ReadUInt64LittleEndian(blob.AsSpan(0x664));
+            if (dtOff != off)
+            {
+                throw new InvalidDataException($"Boot image v1 recovery DTBO is at {dtOff}, expected {off}.");
+            }
+            version = 1;
+        }
         var dt = Slice(blob, ref off, dtSize, pageSize);
         var tail = blob.AsSpan(Math.Min(off, blob.Length)).ToArray();
 
-        return new AndroidBootImage(blob.AsSpan(0, pageSize).ToArray(), kernel, ramdisk, second, dt, tail);
+        return new AndroidBootImage(blob.AsSpan(0, pageSize).ToArray(), kernel, ramdisk, second, dt, tail, version);
     }
 
     private static byte[] Slice(byte[] blob, ref int off, int size, int page)
@@ -113,7 +138,16 @@ public sealed class AndroidBootImage
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x08), (uint)Kernel.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x10), (uint)Ramdisk.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x18), (uint)Second.Length);
-        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x28), (uint)Dt.Length);
+        if (HeaderVersion == 1)
+        {
+            var dtOff = page + Pad(Kernel.Length, page) + Pad(Ramdisk.Length, page) + Pad(Second.Length, page);
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x660), (uint)Dt.Length);
+            BinaryPrimitives.WriteUInt64LittleEndian(header.AsSpan(0x664), (ulong)dtOff);
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(0x28), (uint)Dt.Length);
+        }
         if (refreshId)
         {
             var id = ComputeId();

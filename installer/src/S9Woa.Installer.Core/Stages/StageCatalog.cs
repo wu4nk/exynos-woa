@@ -77,6 +77,20 @@ public static class StageCatalog
             ["uefi"] = StageAvailability.NotImplemented,
             ["firstboot"] = StageAvailability.Guided,
         },
+        // Galaxy S10: every stage has an implementation written for this phone (its own WinRE
+        // recovery, layout, boot configuration and first-boot handling), but none has run end to
+        // end through the installer yet, so they need "Run experimental steps".
+        ["beyond1lte"] = new()
+        {
+            ["image"] = StageAvailability.Experimental,
+            ["unlock"] = StageAvailability.Guided,
+            ["twrp"] = StageAvailability.Experimental,
+            ["backup"] = StageAvailability.Experimental,
+            ["partition"] = StageAvailability.Experimental,
+            ["transfer"] = StageAvailability.Experimental,
+            ["uefi"] = StageAvailability.Experimental,
+            ["firstboot"] = StageAvailability.Experimental,
+        },
     };
 
     public static StageAvailability Resolve(string id, string? codename = null)
@@ -183,6 +197,9 @@ public sealed class InstallState
 
     /// <summary>TWRP is already on the phone: the TWRP step only boots it instead of flashing.</summary>
     public bool SkipTwrpFlash { get; set; }
+
+    /// <summary>"dual" = the Windows slot of a Samsung Dualboot layout (Galaxy S10); null = single.</summary>
+    public string? Layout { get; set; }
 
     /// <summary>The working folder the image is built in (null = the default under this folder).</summary>
     public string? WorkDirectory { get; set; }

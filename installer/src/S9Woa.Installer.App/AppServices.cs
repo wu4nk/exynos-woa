@@ -102,7 +102,11 @@ internal static class AppServices
         Device = Adb is null ? null : new DeviceActions(Adb, Runner);
         HeimdallPath = Toolset.ResolvePath(Tools.Heimdall);
         ZadigPath = Toolset.ResolvePath(Tools.Zadig);
-        ITwrpFlasher native = new Core.Deploy.Odin.OdinTwrpFlasher(new LocalMachineRegistry());
+        ITwrpFlasher native = new Core.Deploy.Odin.OdinTwrpFlasher(new LocalMachineRegistry())
+        {
+            // Galaxy S10: TWRP starts only with verification disabled in VBMETA (Team Win's instructions).
+            Vbmeta = () => CurrentDevice?.Codename == "beyond1lte" ? VbmetaImage.Disabled() : null,
+        };
         TwrpFlasher = new TwrpFlashService(HeimdallPath is null ? [native] : [native, new HeimdallTwrpFlasher(HeimdallPath, Runner)]);
     }
 
@@ -123,6 +127,13 @@ internal static class AppServices
 
     /// <summary>Flash TWRP (off: it is already on the phone, so the TWRP step only starts it).</summary>
     public static bool SkipTwrpFlash { get; set; } = State.SkipTwrpFlash;
+
+    /// <summary>Install into the Windows slot of a Samsung Dualboot layout (Galaxy S10 only).</summary>
+    public static bool DualBoot { get; set; } = State.Layout == "dual";
+
+    /// <summary>The partition layout Windows is built for and written to on this phone.</summary>
+    public static GeometryType GeometryFor(string? codename) =>
+        PartitionMap.For(codename, PartitionMap.HasDualLayout(codename) && DualBoot ? "dual" : "single");
 
     private static DeviceSnapshot? _currentDevice;
 
@@ -156,6 +167,7 @@ internal static class AppServices
     {
         { Codename: "star2lte" } => "Galaxy S9+",
         { Codename: "beyond0lte" } => "Galaxy S10e",
+        { Codename: "beyond1lte" } => "Galaxy S10",
         { Model: not null } => d.Model!,
         _ => "the connected phone",
     };
@@ -203,6 +215,7 @@ internal static class AppServices
         State.AccountName = Unattend.Username;
         State.VerifyWrites = VerifyWrites;
         State.SkipTwrpFlash = SkipTwrpFlash;
+        State.Layout = DualBoot ? "dual" : null;
         State.WorkDirectory = WorkDirectory;
         State.DeviceSerial = CurrentDevice?.Serial ?? State.DeviceSerial;
         State.DeviceBootloader = CurrentDevice?.Bootloader ?? State.DeviceBootloader;

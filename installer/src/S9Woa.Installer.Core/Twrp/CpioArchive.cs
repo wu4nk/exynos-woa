@@ -42,11 +42,16 @@ public sealed class CpioArchive
     private const string Magic = "070701";
     private const string TrailerName = "TRAILER!!!";
 
-    private CpioArchive(List<CpioEntry> entries, CpioEntry? trailer)
+    private CpioArchive(List<CpioEntry> entries, CpioEntry? trailer, int align = 512)
     {
         Entries = entries;
         Trailer = trailer;
+        Align = align;
     }
+
+    /// <summary>Tail alignment: 512 on star2lte; beyond1lte's TWRP 3.7.0_9-1 ramdisk ends on a
+    /// 256-byte boundary. Learned at parse so every image round-trips (bootimg.py does the same).</summary>
+    public int Align { get; }
 
     public List<CpioEntry> Entries { get; }
     public CpioEntry? Trailer { get; }
@@ -127,7 +132,19 @@ public sealed class CpioArchive
             }
             entries.Add(entry);
         }
-        return new CpioArchive(entries, trailer);
+        var align = 512;
+        if (trailer is not null && AllZero(blob, Math.Min(off, blob.Length)))
+        {
+            foreach (var a in new[] { 512, 256, 128, 64, 32, 16, 8, 4 })
+            {
+                if (Pad(off, a) == blob.Length)
+                {
+                    align = a;
+                    break;
+                }
+            }
+        }
+        return new CpioArchive(entries, trailer, align);
     }
 
     private static bool AllZero(byte[] blob, int from)
@@ -153,7 +170,7 @@ public sealed class CpioArchive
         Write(ms, trailer, trailer.Ino);
         // The kernel's initramfs unpacker wants the archive to end on a 512-byte
         // boundary; every stock Android ramdisk is padded this way.
-        PadStream(ms, Pad((int)ms.Length, 512) - (int)ms.Length);
+        PadStream(ms, Pad((int)ms.Length, Align) - (int)ms.Length);
         return ms.ToArray();
     }
 

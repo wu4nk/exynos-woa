@@ -117,7 +117,8 @@ public sealed class VhdxImageBuilder
         await RunScript(CreateScript(vhdxPath), ct).ConfigureAwait(false);
         try
         {
-            await _imageBuilder.BuildAsync(winRoot, installImage, index, drivers, profile, log, ct).ConfigureAwait(false);
+            await _imageBuilder.BuildAsync(winRoot, installImage, index, PhoneSettings.SelectDrivers(drivers, _geometry), profile, log, ct,
+                PhoneSettings.For(_geometry)).ConfigureAwait(false);
 
             log?.Report("Writing the OOBE answer file...");
             var unattendPath = Path.Combine(winRoot, UnattendXml.RelativePath);

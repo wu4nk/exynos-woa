@@ -3,7 +3,7 @@
     x:Class="S9Woa.Installer.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Galaxy S9+ Windows Installer">
+    Title="Galaxy S9+ / S10 Windows Installer">
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="BaseAlt" />
     </Window.SystemBackdrop>
@@ -24,7 +24,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="Galaxy S9+ Windows Installer" Subtitle="Preview">
+        <TitleBar x:Name="AppTitleBar" Title="Galaxy S9+ / S10 Windows Installer" Subtitle="Preview">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>

@@ -92,6 +92,32 @@ public sealed partial class GptTypeService
         return changed;
     }
 
+    /// <summary>
+    /// The phone's own disk GUID and the unique GUIDs of two by-name partitions, read from the
+    /// primary GPT of the unit that holds them. The BCD addresses Windows by these, and on the
+    /// Galaxy S10 they are per phone (a rewritten table carries random GUIDs).
+    /// </summary>
+    public async Task<(Guid Disk, Guid First, Guid Second)> ReadIdsAsync(string first, string second, CancellationToken ct = default)
+    {
+        var a = await _twrp.ResolvePartitionNameAsync(first, ct).ConfigureAwait(false);
+        var b = await _twrp.ResolvePartitionNameAsync(second, ct).ConfigureAwait(false);
+        var node = (await _twrp.ShellAsync($"readlink -f {TwrpClient.ByName}/{a}", ct).ConfigureAwait(false)).Trim();
+        var match = PartitionNode().Match(node);
+        if (!match.Success)
+        {
+            throw new InvalidOperationException($"{a} resolves to {node}, not a partition of a UFS unit.");
+        }
+        var unit = match.Groups[1].Value;
+        var disk = $"/dev/block/{unit}";
+        var sectorSize = int.Parse((await _twrp.ShellAsync($"cat /sys/block/{unit}/queue/logical_block_size", ct).ConfigureAwait(false)).Trim(),
+            CultureInfo.InvariantCulture);
+        await _twrp.MakeDirAsync(_twrp.RamStagingDir, ct).ConfigureAwait(false);
+        var head = await ReadAsync(disk, sectorSize, 1, 1, ct).ConfigureAwait(false);
+        var header = Gpt.ReadHeader(head);
+        var region = await ReadAsync(disk, sectorSize, 1, 1 + header.EntrySectors(sectorSize), ct).ConfigureAwait(false);
+        return (Gpt.DiskId(head), Gpt.PartitionId(region, sectorSize, 1, 1, a), Gpt.PartitionId(region, sectorSize, 1, 1, b));
+    }
+
     private string Remote(string file) => $"{_twrp.RamStagingDir}/{file}";
 
     private async Task<byte[]> ReadAsync(string disk, int sectorSize, long lba, int count, CancellationToken ct)

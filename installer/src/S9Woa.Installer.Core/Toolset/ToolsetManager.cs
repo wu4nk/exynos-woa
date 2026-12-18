@@ -280,7 +280,7 @@ public sealed class ToolsetManager
                     : $"Prebuilt WinRE recovery from this installer's current builder ({info.Builder}), with the UpdateOS gears.");
             }
             return ToolStatus.Ready(TwrpWinrePayload,
-                "Using a prebuilt WinRE-look recovery as-is. Choose the official twrp-3.7.0_9-0-star2lte.img to get this "
+                $"Using a prebuilt WinRE-look recovery as-is. Choose the official {profile.OfficialImage} to get this "
                 + "installer's recovery (repair tools and the install progress screen).");
         }
         if (info.Builder != WinReTwrpBuilder.BuilderVersion || (File.Exists(TwrpPayload) && TwrpBaseSha256() != info.BaseSha256))
@@ -294,8 +294,8 @@ public sealed class ToolsetManager
                 : "The UpdateOS gear animation changed since the WinRE recovery was built. Press Set up automatically to rebuild it.");
         }
         return ToolStatus.Ready(TwrpWinrePayload, info.Gears == WinReTwrpBuilder.BuiltinGears
-            ? "WinRE recovery built from TWRP 3.7.0_9-0, with the built-in gears."
-            : "WinRE recovery built from TWRP 3.7.0_9-0, with the UpdateOS gears from your file.");
+            ? $"WinRE recovery built from TWRP ({profile.OfficialImage}), with the built-in gears."
+            : $"WinRE recovery built from TWRP ({profile.OfficialImage}), with the UpdateOS gears from your file.");
     }
 
     /// <summary>Builds (or accepts) the WinRE recovery from the raw TWRP in the payload.</summary>
@@ -321,10 +321,16 @@ public sealed class ToolsetManager
             {
                 case BaseImageKind.OfficialTwrp:
                 {
+                    var forPhone = WinReTwrpBuilder.DeviceOf(File.ReadAllBytes(TwrpPayload))?.Codename;
+                    if (forPhone is not null && !string.Equals(forPhone, profile.Codename, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new ToolStatus(ToolState.Error,
+                            $"This is the official TWRP for {forPhone}, not for this phone ({profile.Codename}). Download {profile.OfficialImage} and choose it.");
+                    }
                     var gears = TwrpGearsGif();
                     log?.Report(gears is null
-                        ? "Building the WinRE recovery from TWRP 3.7.0_9-0 (about 20 seconds)..."
-                        : $"Building the WinRE recovery from TWRP 3.7.0_9-0 with the UpdateOS gears from {Path.GetFileName(gears)} (about 20 seconds)...");
+                        ? $"Building the WinRE recovery from {profile.OfficialImage} (about 20 seconds)..."
+                        : $"Building the WinRE recovery from {profile.OfficialImage} with the UpdateOS gears from {Path.GetFileName(gears)} (about 20 seconds)...");
                     var modules = EnsureTwrpModules();
                     var info = _winre.Build(TwrpPayload, TwrpWinrePayload,
                         Directory.EnumerateFiles(modules, "*.ko").Any() ? modules : null, gears, log);
@@ -351,7 +357,7 @@ public sealed class ToolsetManager
 
                 default:
                     return new ToolStatus(ToolState.Error,
-                        "This is not the official TWRP 3.7.0_9-0 for star2lte. Download twrp-3.7.0_9-0-star2lte.img "
+                        $"This is not the official TWRP for this phone. Download {profile.OfficialImage} "
                         + "from twrp.me and choose it, or pick a prebuilt WinRE recovery image.");
             }
         }

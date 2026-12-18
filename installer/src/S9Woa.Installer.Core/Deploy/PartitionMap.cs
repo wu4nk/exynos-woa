@@ -81,7 +81,8 @@ public static class PartitionMap
         629_145_600, 57_671_680, 67_633_152, DiskGuid,
         "{52444e41-494f-2044-6361-636865000000}",   // "ANDROID cache"
         "{52444e41-494f-2044-7573-657264617461}",   // "ANDROID userdata"
-        null);                                      // no secondary ESP: SYSTEM here is a 5.98 GiB ext4 Android system
+        null,                                       // no secondary ESP: SYSTEM here is a 5.98 GiB ext4 Android system
+        "beyond0lte");
 
     /// <summary>
     /// Beyond1lte (SM-G973F, Galaxy S10) geometry, read from the live GPT of WU4NK's own phone
@@ -100,7 +101,34 @@ public static class PartitionMap
         629_145_600, 57_671_680, 67_633_152, DiskGuid,
         "{21ca1362-c5e9-45d2-b5bd-3f4dd0f30251}",   // sda31 cache    - this phone's unique GUID
         "{712bcd12-3071-4f1c-8951-9c75a5ecca08}",   // sda34 userdata - this phone's unique GUID
-        null);                                      // no secondary ESP (sda25 system is ext4 Android)
+        null,                                       // no secondary ESP (sda25 system is ext4 Android)
+        "beyond1lte");
+
+    /// <summary>
+    /// Beyond1lte with David42069's Samsung Dualboot (dual cache), read from WU4NK's GPT dump
+    /// (notes/data/beyond1-gpt-dualboot-20261115.bin, notes/beyond1-port.md 2026-11-15): with the
+    /// Windows slot active, by-name cache = sda39 (LBA 24 172 350 .. 24 325 950 = 153 601 LBAs =
+    /// 629 149 696 B) and by-name userdata = sda45 (LBA 24 365 764 .. 31 236 090 = 28 140 859 392 B).
+    /// Android's own userdata is userdata_b (sda34) and is never touched. GUIDs are this phone's;
+    /// the transfer stage re-reads them from the target's GPT and retargets the BCD.
+    /// The UFS driver must be the dual-boot build (board 3), whose fence keeps Android's data out.
+    /// </summary>
+    public static readonly GeometryType Beyond1LteDual = new(127_943_049_216, 24_365_764L * 4096, 28_140_859_392,
+        629_149_696, 57_671_680, 67_633_152, DiskGuid,
+        "{3b87cd3e-6af4-499e-9011-5d269e217e32}",   // sda39 "cache\0b"
+        "{23ac57fc-fcd5-4dbd-92fe-ed826523f610}",   // sda45 "userdata\0b"
+        null,
+        "beyond1lte",
+        Dual: true);
+
+    /// <summary>The layouts a phone can be installed in ("single" = Windows replaces Android's data,
+    /// "dual" = the Windows slot of a Samsung Dualboot layout). Only beyond1lte has a dual layout.</summary>
+    public static GeometryType For(string? codename, string? layout) =>
+        codename?.ToLowerInvariant() == "beyond1lte" && string.Equals(layout, "dual", StringComparison.OrdinalIgnoreCase)
+            ? Beyond1LteDual
+            : For(codename);
+
+    public static bool HasDualLayout(string? codename) => codename?.ToLowerInvariant() == "beyond1lte";
 
     /// <summary>True only for a codename whose geometry this class actually carries. The
     /// installer must not fall back to a phone's layout for an unidentified device: a wrong
@@ -124,4 +152,13 @@ public static class PartitionMap
 public sealed record GeometryType(long DiskBytes, long WindowsOffset, long WindowsBytes,
     long CacheBytes, long BootBytes, long RecoveryBytes,
     string DiskGuid, string EfiPartitionGuid, string WindowsPartitionGuid,
-    string? SecondaryEspPartition);
+    string? SecondaryEspPartition, string Codename = "star2lte", bool Dual = false)
+{
+    /// <summary>The same layout with the phone's own disk and partition identifiers (read from its GPT).</summary>
+    public GeometryType WithIds(Guid disk, Guid esp, Guid windows) => this with
+    {
+        DiskGuid = disk.ToString("B"),
+        EfiPartitionGuid = esp.ToString("B"),
+        WindowsPartitionGuid = windows.ToString("B"),
+    };
+}

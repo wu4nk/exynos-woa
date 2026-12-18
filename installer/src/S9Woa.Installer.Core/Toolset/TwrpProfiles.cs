@@ -37,18 +37,28 @@ public static class TwrpProfiles
         "twrp-3.7.0_9-2-beyond0lte.img", "https://twrp.me/samsung/samsunggalaxys10e.html",
         "twrp-beyond0lte", "twrp-winre-beyond0lte", "Exynos9820Ufs.inf", false);
 
+    /// <summary>
+    /// Beyond1lte (SM-G973F, Galaxy S10): the current official build on Team Win's index
+    /// (dl.twrp.me/beyond1lte, sha256 checked by the builder). The WinRE skin IS built for it
+    /// (tools/twrp-winre/devices/beyond1lte): header v1, its own pages and actions, no kernel patch.
+    /// </summary>
+    public static readonly TwrpProfile Beyond1Lte = new("beyond1lte",
+        "twrp-3.7.0_9-1-beyond1lte.img", "https://twrp.me/samsung/samsunggalaxys10.html",
+        "twrp-beyond1lte", "twrp-winre-beyond1lte", "Exynos9820Ufs.inf", true);
+
     public static TwrpProfile For(string? codename) =>
         codename?.ToLowerInvariant() switch
         {
             "star2lte" => Star2Lte,
             "beyond0lte" => Beyond0Lte,
+            "beyond1lte" => Beyond1Lte,
             _ => throw new ArgumentOutOfRangeException(nameof(codename),
                 $"No payload profile is recorded for {(codename is null ? "an unidentified phone" : codename)}."),
         };
 
     /// <summary>True for a codename this class carries a profile for.</summary>
     public static bool IsKnown(string? codename) =>
-        codename?.ToLowerInvariant() is "star2lte" or "beyond0lte";
+        codename?.ToLowerInvariant() is "star2lte" or "beyond0lte" or "beyond1lte";
 
     /// <summary>What the user-facing text calls the official image.</summary>
     public static string OfficialImageText(string? codename) => For(codename).OfficialImage;

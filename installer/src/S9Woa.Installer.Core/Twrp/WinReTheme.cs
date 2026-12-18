@@ -29,7 +29,7 @@ internal static partial class WinReTheme
     private const int CogPx = GearFrames.Size;
     private const int BarW = 480;
     private const int BarH = 12;
-    private const int ThemeW = 1080, ThemeH = 1920, PanelW = 1440, PanelH = 2960;
+    private const int ThemeW = 1080, ThemeH = 1920, Star2PanelW = 1440, Star2PanelH = 2960;
 
     /// <summary>Extra single images the WinRE pages declare (the determinate install bar).</summary>
     public static readonly IReadOnlyList<string> ExtraImages = ["winre_pbar_empty", "winre_pbar_full"];
@@ -51,8 +51,9 @@ internal static partial class WinReTheme
         "\t\t<animation name=\"winre_bar\" filename=\"winrebar\" retainaspect=\"1\"/>\n";
 
     /// <summary>The shared variable block (identical to build.py's VARS).</summary>
-    public static IReadOnlyDictionary<string, string> BuildVariables(int cogsFps = 24)
+    public static IReadOnlyDictionary<string, string> BuildVariables(int cogsFps = 24, int panelW = Star2PanelW, int panelH = Star2PanelH)
     {
+        int PanelW = panelW, PanelH = panelH;
         static string S(int n) => n.ToString(CultureInfo.InvariantCulture);
         var v = new Dictionary<string, string>(StringComparer.Ordinal)
         {

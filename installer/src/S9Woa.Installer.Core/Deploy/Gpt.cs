@@ -133,8 +133,53 @@ public static class Gpt
         throw new InvalidDataException($"No GPT entry named {name}.");
     }
 
-    private static string EntryName(ReadOnlySpan<byte> entry) =>
-        Encoding.Unicode.GetString(entry.Slice(NameOffset, NameBytes)).TrimEnd('\0');
+    /// <summary>
+    /// The entry's name up to its first NUL, as the kernel's by-name links see it. Samsung
+    /// Dualboot hides the inactive slot by naming entries "cache\0b", "userdata\0b" (the by-name
+    /// link is then "cache"), so a name is never compared past the first NUL.
+    /// </summary>
+    private static string EntryName(ReadOnlySpan<byte> entry)
+    {
+        var name = Encoding.Unicode.GetString(entry.Slice(NameOffset, NameBytes));
+        var nul = name.IndexOf('\0', StringComparison.Ordinal);
+        return nul >= 0 ? name[..nul] : name;
+    }
+
+    /// <summary>The disk GUID of a header sector (offset 56).</summary>
+    public static Guid DiskId(ReadOnlySpan<byte> headerSector)
+    {
+        _ = ReadHeader(headerSector);
+        return new Guid(headerSector.Slice(56, 16));
+    }
+
+    /// <summary>
+    /// The unique partition GUID (entry offset 16) of the one used entry named <paramref name="name"/>,
+    /// in a region laid out as for <see cref="SetPartitionType"/>.
+    /// </summary>
+    public static Guid PartitionId(byte[] region, int sectorSize, long regionLba, long headerLba, string name)
+    {
+        var headerSector = region.AsSpan(checked((int)((headerLba - regionLba) * sectorSize)), sectorSize);
+        var header = ReadHeader(headerSector);
+        var entries = region.AsSpan(checked((int)((header.EntriesLba - regionLba) * sectorSize)), header.EntryCount * header.EntrySize);
+        if (Crc32(entries) != BinaryPrimitives.ReadUInt32LittleEndian(headerSector[88..]))
+        {
+            throw new InvalidDataException("GPT entry array CRC mismatch.");
+        }
+        Guid? found = null;
+        for (var i = 0; i < header.EntryCount; i++)
+        {
+            var entry = entries.Slice(i * header.EntrySize, header.EntrySize);
+            if (entry[..16].IndexOfAnyExcept((byte)0) >= 0 && string.Equals(EntryName(entry), name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (found is not null)
+                {
+                    throw new InvalidDataException($"More than one GPT entry is named {name}.");
+                }
+                found = new Guid(entry.Slice(16, 16));
+            }
+        }
+        return found ?? throw new InvalidDataException($"No GPT entry named {name}.");
+    }
 
     private static uint HeaderCrc(ReadOnlySpan<byte> sector, int size)
     {

@@ -32,7 +32,27 @@ public sealed class BootConfiguration
     /// test-signed), integrity checks kept, four processors, no VSM or hypervisor, HAL detection,
     /// and ignoring boot-status failures so an unclean shutdown does not stop at a recovery prompt.
     /// </summary>
-    internal static IReadOnlyList<IReadOnlyList<string>> SettingCommands(string storePath) =>
+    internal static IReadOnlyList<IReadOnlyList<string>> SettingCommands(string storePath, string codename = "star2lte") =>
+        codename == "beyond1lte" ? S10SettingCommands(storePath) : Star2SettingCommands(storePath);
+
+    /// <summary>
+    /// The Galaxy S10's loader entry, as its manual kit writes it (tools/s10-kit/make-windows.ps1
+    /// step 7) and as it boots on WU4NK's phone: test signing and no integrity checks (test-signed
+    /// drivers), no recovery, boot failures ignored, no hypervisor, NX opt-in, all processors.
+    /// </summary>
+    private static IReadOnlyList<IReadOnlyList<string>> S10SettingCommands(string storePath) =>
+    [
+        ["/store", storePath, "/set", "{default}", "path", "\\Windows\\System32\\winload.efi"],
+        ["/store", storePath, "/set", "{default}", "systemroot", "\\Windows"],
+        ["/store", storePath, "/set", "{default}", "testsigning", "on"],
+        ["/store", storePath, "/set", "{default}", "nointegritychecks", "on"],
+        ["/store", storePath, "/set", "{default}", "recoveryenabled", "No"],
+        ["/store", storePath, "/set", "{default}", "bootstatuspolicy", "IgnoreAllFailures"],
+        ["/store", storePath, "/set", "{default}", "hypervisorlaunchtype", "off"],
+        ["/store", storePath, "/set", "{default}", "nx", "OptIn"],
+    ];
+
+    private static IReadOnlyList<IReadOnlyList<string>> Star2SettingCommands(string storePath) =>
     [
         ["/store", storePath, "/set", "{default}", "path", "\\Windows\\System32\\winload.efi"],
         ["/store", storePath, "/set", "{default}", "systemroot", "\\Windows"],
@@ -78,7 +98,7 @@ public sealed class BootConfiguration
             throw new FileNotFoundException("BCD store not found.", storePath);
         }
         log?.Report("Pointing the boot configuration at the phone's partitions...");
-        foreach (var args in SettingCommands(storePath))
+        foreach (var args in SettingCommands(storePath, g.Codename))
         {
             ct.ThrowIfCancellationRequested();
             var r = await _runner.RunAsync(_bcdedit, args, Timeout, ct).ConfigureAwait(false);

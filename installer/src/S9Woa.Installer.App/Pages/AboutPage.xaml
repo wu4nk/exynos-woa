@@ -8,9 +8,9 @@
             <TextBlock Text="About" Style="{StaticResource PageTitleStyle}" />
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Galaxy S9+ Windows Installer" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="Galaxy S9+ / S10 Windows Installer" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock TextWrapping="Wrap" Text="Open-source UEFI firmware, Windows drivers and installer for the Samsung Galaxy S9+ (Exynos 9810). Not affiliated with or endorsed by Samsung or Microsoft." />
+                    <TextBlock TextWrapping="Wrap" Text="Open-source UEFI firmware, Windows drivers and installer for the Samsung Galaxy S9+ (Exynos 9810) and Galaxy S10 (Exynos 9820). Not affiliated with or endorsed by Samsung or Microsoft." />
                     <TextBlock TextWrapping="Wrap" Text="Licensed under BSD-2-Clause-Patent. The touch driver is GPL-2.0. See NOTICE for third-party components and their licenses." />
                 </StackPanel>
             </Border>

@@ -46,7 +46,7 @@ public sealed class ImageBuilder
 
     public async Task BuildAsync(string applyDir, string installImage, int index,
         IReadOnlyList<DriverPackage> drivers, SlimProfile profile,
-        IProgress<string>? log = null, CancellationToken ct = default)
+        IProgress<string>? log = null, CancellationToken ct = default, IReadOnlyList<SlimOperation>? phoneSettings = null)
     {
         Directory.CreateDirectory(applyDir);
 
@@ -72,6 +72,11 @@ public sealed class ImageBuilder
         {
             log?.Report($"Applying the {profile} image profile...");
             await _servicer.ApplyAsync(applyDir, plan, log, ct).ConfigureAwait(false);
+        }
+        if (phoneSettings is { Count: > 0 })
+        {
+            log?.Report("Applying the phone's Windows settings...");
+            await _servicer.ApplyAsync(applyDir, phoneSettings, log, ct).ConfigureAwait(false);
         }
         log?.Report("Windows image built.");
     }

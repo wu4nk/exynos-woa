@@ -46,10 +46,11 @@ public static class BootImage
     {
         var name = Path.GetFileName(file);
         if (!name.Contains("star2lte", StringComparison.OrdinalIgnoreCase)
-            && !name.Contains("beyond0lte", StringComparison.OrdinalIgnoreCase))
+            && !name.Contains("beyond0lte", StringComparison.OrdinalIgnoreCase)
+            && !name.Contains("beyond1lte", StringComparison.OrdinalIgnoreCase))
         {
-            return "This does not look like TWRP for the Galaxy S9+ (Exynos) or the Galaxy S10e (Exynos). "
-                + "Official file names end in -star2lte.img or -beyond0lte.img "
+            return "This does not look like TWRP for the Galaxy S9+, S10e or S10 (Exynos). "
+                + "Official file names end in -star2lte.img, -beyond0lte.img or -beyond1lte.img "
                 + "(not starlte, which is the S9, or star2qlte, which is the Snapdragon model).";
         }
         return Validate(file, RecoveryPartitionBytes);

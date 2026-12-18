@@ -18,6 +18,35 @@ public enum BaseImageKind
     Unknown,
 }
 
+/// <summary>
+/// One phone the WinRE recovery can be built for: its official TWRP (by hash), the
+/// partition it must fit, the panel the gears are placed for, and which committed WinRE
+/// pages, /sbin scripts and kernel modules go in. star2lte is the reference build;
+/// beyond1lte (Galaxy S10) is tools/twrp-winre/devices/beyond1lte, built on the official
+/// TWRP 3.7.0_9-1 (boot image header v1).
+/// </summary>
+public sealed record WinReDevice(string Codename, string OfficialImage, string OfficialSha256, int OfficialBytes,
+    long RecoveryBytes, int PanelW, int PanelH, string ThemeResource, string SbinFolder,
+    IReadOnlyList<string> SharedSbin, bool Modules, bool PowerOffPatch, string? Version)
+{
+    public static WinReDevice Star2Lte { get; } = new("star2lte", "twrp-3.7.0_9-0-star2lte.img",
+        "f674dab0134f3c929982077b6a3a8de7df209a45c76ead80bc009381bcd835e1", 42_670_080,
+        68_149_248, 1440, 2960, "theme.winre.xml", "sbin", [], Modules: true, PowerOffPatch: true, Version: null);
+
+    /// <summary>dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img (sha256 = the site's .sha256,
+    /// 2026-12-18); RECOVERY = GPT entry 15, 16 512 x 4096 B; S6E3HA9 panel 1440 x 3040.</summary>
+    public static WinReDevice Beyond1Lte { get; } = new("beyond1lte", "twrp-3.7.0_9-1-beyond1lte.img",
+        "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c", 57_370_624,
+        67_633_152, 1440, 3040, "beyond1lte.winre.xml", "beyond1lte_sbin",
+        ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"], Modules: false, PowerOffPatch: false,
+        Version: "s10-0.1");
+
+    public static IReadOnlyList<WinReDevice> All { get; } = [Star2Lte, Beyond1Lte];
+
+    public static WinReDevice? For(string? codename) =>
+        All.FirstOrDefault(d => string.Equals(d.Codename, codename, StringComparison.OrdinalIgnoreCase));
+}
+
 /// <summary>The result of a successful build.</summary>
 /// <param name="Gears"><c>builtin</c>, or <c>sha256:&lt;hex&gt;</c> of the user's gear GIF the frames came from.</param>
 public sealed record WinReBuildResult(byte[] Image, string Sha256, string BuilderVersion, string BaseSha256, string Gears = WinReTwrpBuilder.BuiltinGears)
@@ -62,6 +91,10 @@ public sealed class WinReTwrpBuilder
 
     /// <summary>SHA-256 of the official twrp-3.7.0_9-0-star2lte.img from twrp.me.</summary>
     public const string OfficialTwrpSha256 = "f674dab0134f3c929982077b6a3a8de7df209a45c76ead80bc009381bcd835e1";
+
+    /// <summary>The phone a base image is the official TWRP of (by hash; a zero-padded RECOVERY
+    /// dump of it counts), or null.</summary>
+    public static WinReDevice? DeviceOf(byte[] image) => WinReDevice.All.FirstOrDefault(d => MatchesOfficial(image, d));
 
     /// <summary>Length of that official file (its last section ends here, no partition padding).</summary>
     public const int OfficialTwrpBytes = 42_670_080;
@@ -157,25 +190,29 @@ public sealed class WinReTwrpBuilder
         }
     }
 
-    public static bool MatchesOfficial(byte[] image)
+    /// <summary>True for the official TWRP of any supported phone.</summary>
+    public static bool MatchesOfficial(byte[] image) => DeviceOf(image) is not null;
+
+    public static bool MatchesOfficial(byte[] image, WinReDevice device)
     {
         ArgumentNullException.ThrowIfNull(image);
-        if (Sha256(image) == OfficialTwrpSha256)
+        ArgumentNullException.ThrowIfNull(device);
+        if (image.Length == device.OfficialBytes && Sha256(image) == device.OfficialSha256)
         {
             return true;
         }
         // Accept a partition dump padded with zeros to the RECOVERY size whose
-        // leading OfficialTwrpBytes are the official image and the rest is zero.
-        if (image.Length <= OfficialTwrpBytes)
+        // leading OfficialBytes are the official image and the rest is zero.
+        if (image.Length <= device.OfficialBytes)
         {
             return false;
         }
-        return !image.AsSpan(OfficialTwrpBytes).ContainsAnyExcept((byte)0)
-            && Sha256(image.AsSpan(0, OfficialTwrpBytes).ToArray()) == OfficialTwrpSha256;
+        return !image.AsSpan(device.OfficialBytes).ContainsAnyExcept((byte)0)
+            && Sha256(image.AsSpan(0, device.OfficialBytes).ToArray()) == device.OfficialSha256;
     }
 
-    private static byte[] OfficialPayload(byte[] image) =>
-        image.Length == OfficialTwrpBytes ? image : image.AsSpan(0, OfficialTwrpBytes).ToArray();
+    private static byte[] OfficialPayload(byte[] image, WinReDevice device) =>
+        image.Length == device.OfficialBytes ? image : image.AsSpan(0, device.OfficialBytes).ToArray();
 
     /// <summary>
     /// Build the WinRE recovery image. <paramref name="fontsDirectory"/> defaults
@@ -189,13 +226,12 @@ public sealed class WinReTwrpBuilder
     {
         ArgumentNullException.ThrowIfNull(baseImage);
         var baseSha = Sha256(baseImage);
-        if (!MatchesOfficial(baseImage))
-        {
-            throw new InvalidOperationException(
-                "This is not the official TWRP 3.7.0_9-0 for star2lte (checked by SHA-256). "
-                + "Download twrp-3.7.0_9-0-star2lte.img from twrp.me and choose it on the Set up page.");
-        }
-        var raw = OfficialPayload(baseImage);
+        var device = DeviceOf(baseImage) ?? throw new InvalidOperationException(
+            "This is not an official TWRP this installer builds from (checked by SHA-256): "
+            + string.Join(" or ", WinReDevice.All.Select(d => d.OfficialImage))
+            + ". Download the one for your phone from twrp.me and choose it on the Set up page.");
+        var raw = OfficialPayload(baseImage, device);
+        report?.Add($"device: {device.Codename} ({device.OfficialImage}, boot image header v{AndroidBootImage.Parse(raw).HeaderVersion})");
         fontsDirectory ??= DefaultFontsDirectory;
 
         var boot = AndroidBootImage.Parse(raw);
@@ -211,9 +247,12 @@ public sealed class WinReTwrpBuilder
             throw new InvalidOperationException("Recovery partition tail is not zero fill; not safe to re-pad.");
         }
 
-        // Power-off route patch (kernel; hash/pattern gated).
-        boot.Kernel = PowerOffRoutePatch.Patch(boot.Kernel);
-        report?.Add("kernel: power-off route patched (4 bytes)");
+        // Power-off route patch (kernel; hash/pattern gated) - derived for star2lte's kernel only.
+        if (device.PowerOffPatch)
+        {
+            boot.Kernel = PowerOffRoutePatch.Patch(boot.Kernel);
+            report?.Add("kernel: power-off route patched (4 bytes)");
+        }
 
         var plain = Lzma.LzmaAlone.Decompress(boot.Ramdisk);
         var cpio = CpioArchive.Parse(plain);
@@ -257,7 +296,7 @@ public sealed class WinReTwrpBuilder
             report?.Add($"gears: {gearFrames.Count} built-in frame(s)");
         }
 
-        var vars = WinReTheme.BuildVariables(gearFps);
+        var vars = WinReTheme.BuildVariables(gearFps, device.PanelW, device.PanelH);
         var icons = WinReResources.IconNames();
         var reskin = WinReResources.ThemeText("reskin.xml");
         var ui = Text(cpio.Get($"{twres}/ui.xml")!);
@@ -267,7 +306,7 @@ public sealed class WinReTwrpBuilder
             throw new InvalidOperationException("No twres/splash.xml in the ramdisk.");
         }
 
-        var winre = WinReResources.ThemeText("winre.xml");
+        var winre = Encoding.UTF8.GetString(WinReResources.Bytes(device.ThemeResource));
         var (uiNew, uiOps) = WinReTheme.PatchUiXml(ui, vars, icons, reskin);
         var (portraitNew, portraitOps) = WinReTheme.PatchPortraitXml(portrait, winre, reskin);
         var splashNew = WinReTheme.PatchSplashXml(WinReResources.ThemeText("splash.xml"), vars);
@@ -324,14 +363,28 @@ public sealed class WinReTwrpBuilder
         }
         report?.Add(openFonts ? $"fonts: open fonts from {fontsDirectory}" : "fonts: Segoe UI from this PC's Windows");
 
-        // /sbin scripts (LF line endings, mode 0755).
-        foreach (var (name, data) in WinReResources.Folder("sbin"))
+        // /sbin scripts (LF line endings, mode 0755): the device's own, plus the shared ones it names.
+        var scripts = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var (name, data) in WinReResources.Folder(device.SbinFolder))
+        {
+            scripts[name] = data;
+        }
+        var shared = WinReResources.Folder("sbin");
+        foreach (var name in device.SharedSbin)
+        {
+            if (!scripts.ContainsKey(name))
+            {
+                scripts[name] = shared.TryGetValue(name, out var data) ? data
+                    : throw new InvalidOperationException($"Embedded script missing: sbin/{name}");
+            }
+        }
+        foreach (var (name, data) in scripts)
         {
             cpio.PutFile($"sbin/{name}", NormalizeScript(data), 0x1FF); // 0755
         }
 
-        // GPL kernel modules (ours), baked in.
-        var modules = LoadModules(modulesDirectory);
+        // GPL kernel modules (ours), baked in (star2lte only: the S10 has no RWD1 / P3 records).
+        var modules = device.Modules ? LoadModules(modulesDirectory) : [];
         foreach (var (name, data) in modules)
         {
             cpio.PutFile($"{ModulePath}/{name}", data);
@@ -344,6 +397,10 @@ public sealed class WinReTwrpBuilder
 
         var gearsId = GearsId(gearsGif);
         var marker = $"builder={BuilderVersion}\nbase_sha256={baseSha}\ngears={gearsId}\n" + (openFonts ? "fonts=open\n" : "");
+        if (device != WinReDevice.Star2Lte)
+        {
+            marker += $"device={device.Codename}\n" + (device.Version is null ? "" : $"version={device.Version}\n");
+        }
         Utf8Put(cpio, $"{twres}/winre-build.txt", marker);
 
         // Repack.
@@ -355,10 +412,10 @@ public sealed class WinReTwrpBuilder
         }
 
         var img = boot.Serialize(refreshId: true, keepTail: false);
-        if (img.Length > AndroidBootImage.RecoveryPartitionBytes)
+        if (img.Length > device.RecoveryBytes)
         {
             throw new InvalidOperationException(
-                $"Built image does not fit RECOVERY: {img.Length:N0} > {AndroidBootImage.RecoveryPartitionBytes:N0} B.");
+                $"Built image does not fit RECOVERY: {img.Length:N0} > {device.RecoveryBytes:N0} B.");
         }
 
         // Post-build assertions: only the ramdisk and the four patch bytes changed.
@@ -367,7 +424,7 @@ public sealed class WinReTwrpBuilder
         {
             throw new InvalidOperationException("Device-tree or second stage changed unexpectedly.");
         }
-        if (!rebuilt.Kernel.AsSpan().SequenceEqual(PowerOffRoutePatch.Patch(baseKernel)))
+        if (!rebuilt.Kernel.AsSpan().SequenceEqual(device.PowerOffPatch ? PowerOffRoutePatch.Patch(baseKernel) : baseKernel))
         {
             throw new InvalidOperationException("Kernel is not exactly the base kernel plus the power-off patch.");
         }

@@ -8,6 +8,7 @@ using S9Woa.Installer.Core.Device;
 using S9Woa.Installer.Core.Host;
 using S9Woa.Installer.Core.Image;
 using S9Woa.Installer.Core.Stages;
+using S9Woa.Installer.Core.Twrp;
 
 namespace S9Woa.Installer.App.Pages;
 
@@ -35,6 +36,8 @@ public sealed partial class InstallPage : Page, IWizardStep
             ? Visibility.Visible : Visibility.Collapsed;
         VerifyToggle.IsOn = AppServices.VerifyWrites;
         SkipTwrpToggle.IsOn = AppServices.SkipTwrpFlash;
+        DualToggle.IsOn = AppServices.DualBoot;
+        DualRow.Visibility = PartitionMap.HasDualLayout(AppServices.CurrentDevice?.Codename) ? Visibility.Visible : Visibility.Collapsed;
         var dev = AppServices.CurrentDevice;
         ReviewPhone.Text = dev is null ? "Not connected" : $"{dev.Model} · {dev.Bootloader}";
         ReviewMedia.Text = AppServices.MediaPath is null ? "Not selected" : Path.GetFileName(AppServices.MediaPath);
@@ -287,7 +290,9 @@ public sealed partial class InstallPage : Page, IWizardStep
                 };
 
             case "twrp":
-                return await RunTwrpAsync(log, ct);
+                var started = await RunTwrpAsync(log, ct);
+                // Galaxy S10: a phone that already runs another TWRP gets this installer's WinRE recovery.
+                return started.Item1 && codename == "beyond1lte" ? await EnsureS10WinReAsync(started.Item2, log, ct) : started;
 
             case "backup":
                 return await RunBackupAsync(log, ct);
@@ -394,6 +399,51 @@ public sealed partial class InstallPage : Page, IWizardStep
                     + "Volume Up + Bixby + Power. Then press Resume."
                 : "TWRP did not come up. The flash succeeded; boot TWRP manually, then press Resume.");
         }
+    }
+
+    /// <summary>
+    /// Galaxy S10: when the TWRP running on the phone is not this installer's WinRE recovery for the
+    /// S10 (its twres/winre-build.txt names device=beyond1lte), the built WinRE image is written to
+    /// RECOVERY from TWRP itself (read back and compared) and the phone restarts into it. The
+    /// "Installing Windows" screen and the S10 repair tools then work for the rest of the install.
+    /// </summary>
+    private static async Task<(bool, string)> EnsureS10WinReAsync(string message, IProgress<string> log, CancellationToken ct)
+    {
+        var dev = AppServices.CurrentDevice;
+        var twrp = dev is null ? null : AppServices.Twrp(dev.Serial);
+        var image = AppServices.TwrpImagePath;
+        if (twrp is null || dev is null || AppServices.Device is null || image is null || !File.Exists(image))
+        {
+            return (true, message);
+        }
+        var stamp = await twrp.ShellAsync("cat /twres/winre-build.txt 2>/dev/null; true", ct);
+        if (stamp.Contains("device=beyond1lte", StringComparison.Ordinal))
+        {
+            return (true, message + " (WinRE recovery for the S10)");
+        }
+        if (WinReTwrpBuilder.ReadStamp(File.ReadAllBytes(image)) is null)
+        {
+            log.Report("The recovery image chosen is not this installer's WinRE build; keeping the TWRP on the phone.");
+            return (true, message);
+        }
+        log.Report("Writing the WinRE recovery for the Galaxy S10 to RECOVERY...");
+        await new TransferService(twrp).WriteWholePartitionAsync(PartitionMap.RecoveryTarget, image, log, ct, verify: true);
+        log.Report("Restarting into the new recovery...");
+        await AppServices.Device.RebootAsync(dev.Serial, RebootTarget.Recovery, ct);
+        await Task.Delay(TimeSpan.FromSeconds(10), ct);
+        try
+        {
+            AppServices.CurrentDevice = await AppServices.Device.WaitForModeAsync(dev.Serial, DeviceMode.Recovery,
+                TimeSpan.FromMinutes(3), log, ct);
+        }
+        catch (TimeoutException)
+        {
+            return (false, "The WinRE recovery was written but the phone did not come back into it. Start it with Volume Up + "
+                + "Bixby + Power, then press Resume.");
+        }
+        return await SettleTwrpAsync(log, ct)
+            ? (true, "The WinRE recovery for the Galaxy S10 is running.")
+            : (false, "The WinRE recovery started but isn't answering over USB. Check the cable, then press Resume.");
     }
 
     /// <summary>
@@ -606,7 +656,7 @@ public sealed partial class InstallPage : Page, IWizardStep
         {
             return (false, "Identify the phone first: the Windows volume is built to the exact geometry of the phone's USERDATA, and that depends on which phone it is.");
         }
-        var geometry = PartitionMap.For(AppServices.CurrentDevice.Codename);
+        var geometry = AppServices.GeometryFor(AppServices.CurrentDevice.Codename);
         Directory.CreateDirectory(AppServices.WorkDirectory);
         if (File.Exists(vhdx))
         {
@@ -666,7 +716,7 @@ public sealed partial class InstallPage : Page, IWizardStep
         {
             return (false, "No partition layout is recorded for this phone, so there is nothing to verify against. Nothing has been written.");
         }
-        var geometry = PartitionMap.For(dev?.Codename);
+        var geometry = AppServices.GeometryFor(dev?.Codename);
         var required = new List<string>
         {
             PartitionMap.WindowsTarget, PartitionMap.UefiTarget, PartitionMap.EfiSystemPartition,
@@ -706,7 +756,7 @@ public sealed partial class InstallPage : Page, IWizardStep
         {
             return (false, "No partition layout is recorded for this phone, so nothing was written.");
         }
-        var geometry = PartitionMap.For(dev.Codename);
+        var geometry = AppServices.GeometryFor(dev.Codename);
         if (!File.Exists(AppServices.WindowsImagePath))
         {
             return (false, $"No Windows image at {AppServices.WindowsImagePath}. Run the Build the Windows image step first.");
@@ -720,6 +770,22 @@ public sealed partial class InstallPage : Page, IWizardStep
             await new TransferService(twrp).WriteRawImageAsync(PartitionMap.WindowsTarget, AppServices.WindowsImagePath,
                 new RawWriteOptions { Verify = AppServices.VerifyWrites }, mountToEnsureUnmounted: "/data", log: log, ct: ct);
 
+            if (geometry.Codename == "beyond1lte")
+            {
+                // The S10's GPT identifiers are per phone (and differ between layouts): point the BCD at
+                // the ones this phone has before the boot files go on, and type CACHE as the ESP.
+                var gpt = new GptTypeService(twrp);
+                var (diskId, espId, winId) = await gpt.ReadIdsAsync(PartitionMap.EfiSystemPartition, PartitionMap.WindowsTarget, ct);
+                var phoneGeometry = geometry.WithIds(diskId, espId, winId);
+                var bcd = Path.Combine(AppServices.EspDirectory, "EFI", "Microsoft", "Boot", "BCD");
+                if (phoneGeometry != geometry && File.Exists(bcd))
+                {
+                    log.Report($"This phone's partition identifiers differ from the image's; retargeting the boot configuration (disk {diskId:B}).");
+                    await new BootConfiguration(AppServices.Runner).ConfigureForPhoneAsync(bcd, phoneGeometry, log, ct);
+                }
+                await gpt.EnsureEspTypeAsync(PartitionMap.EfiSystemPartition,
+                    Path.Combine(AppServices.BackupFolderFor(dev.Serial), "gpt"), log, ct);
+            }
             if (Directory.Exists(AppServices.EspDirectory))
             {
                 log.Report("Writing the Windows boot files...");
@@ -787,6 +853,10 @@ public sealed partial class InstallPage : Page, IWizardStep
         {
             return (true, "Unplug the phone and power it on to start Windows.");
         }
+        if (dev.Codename == "beyond1lte")
+        {
+            return await RunS10FirstBootAsync(dev, log, ct);
+        }
         var modules = AppServices.Toolset.EnsureTwrpModules();
         var tries = 0;
         for (var loop = 1; loop <= MaxStarts * 2; loop++)
@@ -841,6 +911,78 @@ public sealed partial class InstallPage : Page, IWizardStep
         }
         return (false, "The phone kept returning to TWRP before trying Windows. Press Resume to try again.");
     }
+
+    /// <summary>
+    /// Galaxy S10 first start: clear the UEFI's boot-pair flag and set the crash safety net on the
+    /// ESP (<see cref="S10BootService"/>), restart into Windows, and watch for four minutes. Windows
+    /// Setup restarts the phone itself; a phone that comes back to TWRP twice in a row did not start,
+    /// and its UEFI log is copied to the logs folder.
+    /// </summary>
+    private static async Task<(bool, string)> RunS10FirstBootAsync(DeviceSnapshot dev, IProgress<string> log, CancellationToken ct)
+    {
+        for (var attempt = 1; attempt <= S10Starts; attempt++)
+        {
+            if (dev.Mode != DeviceMode.Recovery || AppServices.Twrp(dev.Serial) is not { } twrp)
+            {
+                return (false, "Boot the phone into TWRP (Volume Up + Bixby + Power), then press Resume.");
+            }
+            log.Report((await new S10BootService(twrp).PrepareFirstBootAsync(ct)).Replace('\n', ' '));
+            await twrp.ClearInstallStatusAsync(ct);
+            await twrp.ShellAsync("umount /data 2>/dev/null; umount /cache 2>/dev/null; umount /sdcard 2>/dev/null; sync; true", ct);
+            log.Report(attempt == 1 ? "Restarting into Windows..." : $"Starting Windows, attempt {attempt} of {S10Starts}...");
+            await AppServices.Device!.RebootAsync(dev.Serial, RebootTarget.System, ct);
+
+            var started = DateTime.UtcNow;
+            var gone = false;
+            var back = false;
+            while (DateTime.UtcNow - started < TimeSpan.FromMinutes(4))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), ct);
+                var phone = (await AppServices.Adb!.ListDevicesAsync(ct)).FirstOrDefault(d => d.Serial == dev.Serial);
+                if (phone is null)
+                {
+                    gone = true;
+                    continue;
+                }
+                if (gone && phone.State == AdbState.Recovery)
+                {
+                    back = true;
+                    break;
+                }
+            }
+            if (!back)
+            {
+                return (true, "Windows is starting. Setup takes several minutes and restarts the phone by itself. If it ever comes "
+                    + "back to the recovery, tap Continue there (Troubleshoot > Clear boot flag first if it keeps coming back).");
+            }
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+            dev = await RefreshDeviceAsync(ct) ?? dev;
+            var why = "";
+            if (AppServices.Twrp(dev.Serial) is { } after)
+            {
+                try
+                {
+                    var dir = Path.Combine(AppServices.LogDirectory, $"uefi-{DateTime.Now:yyyyMMdd-HHmmss}");
+                    var files = await new S10BootService(after).CollectUefiLogAsync(dir, ct);
+                    why = files.FirstOrDefault(f => f.EndsWith("UEFILOG.TXT", StringComparison.Ordinal)) is { } logFile
+                        ? S10BootService.LastBootLogLine(logFile) ?? "" : "";
+                    log.Report($"The phone came back to the recovery after {(DateTime.UtcNow - started).TotalSeconds:0} s. UEFI log saved to {dir}.");
+                }
+                catch (InvalidOperationException e)
+                {
+                    log.Report($"Could not read the UEFI log: {e.Message}");
+                }
+            }
+            if (why.Length > 0)
+            {
+                log.Report($"UEFI: {why}");
+            }
+        }
+        return (false, $"Windows did not start in {S10Starts} attempts; the UEFI log of each is in the logs folder. "
+            + "Open the recovery's Troubleshoot > Advanced options > Collect diagnostics and share the folder it names.");
+    }
+
+    private const int S10Starts = 3;
 
     /// <summary>
     /// Real start attempts before giving up. The reference phone historically needed up to about ten
@@ -949,6 +1091,15 @@ public sealed partial class InstallPage : Page, IWizardStep
         if (AppServices.SkipTwrpFlash != SkipTwrpToggle.IsOn)
         {
             AppServices.SkipTwrpFlash = SkipTwrpToggle.IsOn;
+            AppServices.SaveState();
+        }
+    }
+
+    private void OnDualToggled(object sender, RoutedEventArgs e)
+    {
+        if (AppServices.DualBoot != DualToggle.IsOn)
+        {
+            AppServices.DualBoot = DualToggle.IsOn;
             AppServices.SaveState();
         }
     }

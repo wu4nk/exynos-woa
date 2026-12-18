@@ -115,6 +115,19 @@
                                 <ToggleSwitch x:Name="SkipTwrpToggle" Grid.Column="1" Toggled="OnSkipTwrpToggled" OnContent="" OffContent=""
                                               MinWidth="0" AutomationProperties.Name="TWRP is already on the phone" />
                             </Grid>
+                            <Grid x:Name="DualRow" ColumnSpacing="12" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Keep Android (dual boot)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Style="{StaticResource CaptionSecondaryStyle}" TextWrapping="Wrap"
+                                               Text="The phone runs Samsung Dualboot with the Windows slot active. Windows goes to that slot only; Android's slot is never written." />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="DualToggle" Grid.Column="1" Toggled="OnDualToggled" OnContent="" OffContent=""
+                                              MinWidth="0" AutomationProperties.Name="Keep Android (dual boot)" />
+                            </Grid>
                             <Grid x:Name="ExperimentalRow" ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

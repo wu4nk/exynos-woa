@@ -1,10 +1,13 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem build-s10.cmd (v1.22) - build, catalog and test-sign the Galaxy S10 (beyond1lte)
+rem build-s10.cmd (v1.23) - build, catalog and test-sign the Galaxy S10 (beyond1lte)
 rem Windows drivers: Exynos9820Hsi2c, S10Touch (touch, new in v1.5),
 rem Exynos9820Ufs (-Board Beyond1), S10eBattery (battery/charging), Exynos9820WlanCx (WiFi),
 rem Exynos9820Audio (speaker / earpiece: ACX, CS47L93 codec + two CS35L40 amps),
 rem and S10eDiag (kernel helper + S10eAgent service: power / Bixby / volume keys).
+rem v1.23: set S10_INSTALLER=1 for the installer app's build folder: the UFS driver is built twice, single boot
+rem (board Beyond1) in out\Exynos9820Ufs and dual boot (Beyond1Dual) in out\Exynos9820Ufs-dual; the installer
+rem injects the one matching the layout chosen. Do NOT give such an out\ to make-windows (it injects every package).
 rem v1.21: S10eIsp 0.3 package carries data\ (fake windows + layout); the project builds tools\isp-host in.
 rem v1.20: S10eIspDma (contiguous DMA pool below 4 GiB mapped into the ISP host; legacy driver) -> out\S10eIspDma\.
 rem v1.19: S10eIsp (UMDF 2 probe for the camera ISP, binds DSDT CISP = ACPI\SAMS982C, UEFI v0.2.3+) -> out\S10eIsp\,
@@ -44,6 +47,7 @@ set "CERTNAME=z3s WoA Test"
 set "UFSVER=11/15/2026,9.0.47.2"
 set "UFSBOARD=Beyond1Dual"
 if "%S10_SINGLEBOOT%"=="1" set "UFSBOARD=Beyond1"
+if "%S10_INSTALLER%"=="1" set "UFSBOARD=Beyond1"
 set "CATOS=10_CO_ARM64,10_NI_ARM64,10_GE_ARM64"
 
 set "SRCROOT=%ROOT%"
@@ -81,6 +85,11 @@ call :msb S10Touch || exit /b 1
 rem v1.11: set S10_KEEP_UFS=1 to leave the UFS driver out (the phone keeps the Exynos9820Ufs it has; make-windows
 rem needs it, install-in-windows / update-ufs do not).
 if not "%S10_KEEP_UFS%"=="1" (call :ufs || exit /b 1) else (echo [ OK ] S10_KEEP_UFS=1: UFS driver not built, the installed one stays)
+if "%S10_INSTALLER%"=="1" if not "%S10_KEEP_UFS%"=="1" (
+  set "UFSBOARD=Beyond1Dual"
+  set "UFSDST=%OUT%\Exynos9820Ufs-dual"
+  call :ufs || exit /b 1
+)
 call :msb S10eBattery || exit /b 1
 rem WiFiCx client (KMDF 1.33 + NetAdapterCx 2.2); same msbuild switches as its build-package.ps1.
 call :msb Exynos9820WlanCx "/p:SkipPackageVerification=true /p:ApiValidator_Enable=false" || exit /b 1
@@ -183,6 +192,7 @@ rem ---------------------------------------------------------------------------
 set "NAME=Exynos9820Ufs"
 set "SRC=%SRCROOT%%NAME%"
 set "DST=%OUT%\%NAME%"
+if not "%UFSDST%"=="" set "DST=%UFSDST%"
 set "UFSBUILD=%OUT%\_ufs-build"
 echo.
 echo ==== %NAME% (board %UFSBOARD% = Galaxy S10, Beyond1Dual = dual boot) ====

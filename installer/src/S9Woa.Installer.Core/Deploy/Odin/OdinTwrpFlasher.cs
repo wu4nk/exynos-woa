@@ -130,6 +130,13 @@ public sealed class OdinTwrpFlasher : ITwrpFlasher
     /// </summary>
     public bool StartTwrpAfterFlash { get; init; } = true;
 
+    /// <summary>
+    /// An image to write to VBMETA in the same session, before RECOVERY, or null for none. The
+    /// Galaxy S10 needs a disabled vbmeta (<see cref="VbmetaImage.Disabled"/>) for TWRP to start;
+    /// the S9+ has no VBMETA. Asked per flash, because it depends on the phone identified.
+    /// </summary>
+    public Func<byte[]?>? Vbmeta { get; init; }
+
     public async Task<bool> FlashRecoveryAsync(string twrpImage, IProgress<string>? log = null, CancellationToken ct = default)
     {
         if (!File.Exists(twrpImage))
@@ -156,6 +163,9 @@ public sealed class OdinTwrpFlasher : ITwrpFlasher
             ?? throw new OdinException($"The phone's partition table ({pit.Count} partitions) has no RECOVERY partition.");
         var boot = StartTwrpAfterFlash ? Pit.Find(pit, "BOOT") : null;
         log?.Report($"RECOVERY is partition {recovery.Identifier} ({recovery.FlashFileName}).");
+        var vbmetaBytes = Vbmeta?.Invoke();
+        var vbmeta = vbmetaBytes is null ? null : Pit.Find(pit, "VBMETA")
+            ?? throw new OdinException("This phone needs a disabled VBMETA for TWRP, but its partition table has no VBMETA partition.");
 
         using var image = File.OpenRead(twrpImage);
         var length = image.Length;
@@ -166,7 +176,7 @@ public sealed class OdinTwrpFlasher : ITwrpFlasher
             log?.Report($"This TWRP image ({bootLength / 1024} KiB) is larger than BOOT, so the phone can't start it by itself.");
             boot = null;
         }
-        var total = boot is null ? length : length + bootLength;
+        var total = (boot is null ? length : length + bootLength) + (vbmetaBytes?.Length ?? 0);
         odin.SetTotalBytes(total);
         var lastDecile = -1;
         void Progress(long done)
@@ -179,13 +189,21 @@ public sealed class OdinTwrpFlasher : ITwrpFlasher
             }
         }
 
+        var offset = 0L;
+        if (vbmeta is not null)
+        {
+            log?.Report("Writing a VBMETA with verification disabled, so the phone accepts the recovery...");
+            using var vb = new MemoryStream(vbmetaBytes!);
+            odin.FlashPartition(vb, vb.Length, vbmeta, Progress);
+            offset = vb.Length;
+        }
         log?.Report($"Flashing {Path.GetFileName(twrpImage)} ({length / 1024} KiB) to RECOVERY...");
-        odin.FlashPartition(image, length, recovery, Progress);
+        odin.FlashPartition(image, length, recovery, sent => Progress(offset + sent));
         if (boot is not null)
         {
             log?.Report("Writing TWRP to BOOT as well, so the phone starts it by itself (the UEFI replaces it later)...");
             image.Position = 0;
-            odin.FlashPartition(image, bootLength, boot, sent => Progress(length + sent));
+            odin.FlashPartition(image, bootLength, boot, sent => Progress(offset + length + sent));
         }
         try
         {

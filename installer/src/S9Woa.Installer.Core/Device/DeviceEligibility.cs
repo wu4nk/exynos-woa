@@ -18,7 +18,16 @@ public sealed record SupportedTarget(string Model, string ModelCode, string Code
     public static SupportedTarget GalaxyS10e { get; } =
         new("SM-G970F", "G970F", "beyond0lte", "exynos9820", "G970FXXSGHWC1", Validated: false);
 
-    public static IReadOnlyList<SupportedTarget> All { get; } = [GalaxyS9Plus, GalaxyS10e];
+    /// <summary>
+    /// The Galaxy S10 (beyond1lte). Windows runs on it from the manual kit (UEFI, UFS, display,
+    /// GPU, touch, audio, Wi-Fi, battery: driver_status_s10.md), but this installer's automated
+    /// flow has not been run end to end on one, so <c>Validated = false</c> and its phone-touching
+    /// stages are Experimental (StageCatalog). Bootloader: WU4NK's phone (notes/beyond1-port.md).
+    /// </summary>
+    public static SupportedTarget GalaxyS10 { get; } =
+        new("SM-G973F", "G973F", "beyond1lte", "exynos9820", "G973FXXSGHWC2", Validated: false);
+
+    public static IReadOnlyList<SupportedTarget> All { get; } = [GalaxyS9Plus, GalaxyS10e, GalaxyS10];
 }
 
 public static class DeviceEligibility
@@ -47,12 +56,12 @@ public static class DeviceEligibility
         if (target is null)
         {
             var isS9Family = d.Model is not null && (d.Model.Contains("G960", StringComparison.OrdinalIgnoreCase)
-                || d.Model.Contains("G965", StringComparison.OrdinalIgnoreCase));
+                || d.Model.Contains("G965", StringComparison.OrdinalIgnoreCase) || d.Model.Contains("G97", StringComparison.OrdinalIgnoreCase));
             results.Add(new("model", "Phone model", CheckSeverity.Blocker,
                 $"{d.Model ?? "Unknown model"} is not supported.",
                 isS9Family
-                    ? "Only the Exynos Galaxy S9+ (SM-G965F) and the Galaxy S10e (SM-G970F) are recognised today. Snapdragon models and the S9 (SM-G960F) are not."
-                    : "This installer only supports the Samsung Galaxy S9+ (SM-G965F) and the Galaxy S10e (SM-G970F)."));
+                    ? "Only the Exynos Galaxy S9+ (SM-G965F), Galaxy S10e (SM-G970F) and Galaxy S10 (SM-G973F) are recognised today. Snapdragon models, the S9 (SM-G960F) and the S10+ are not."
+                    : "This installer only supports the Samsung Galaxy S9+ (SM-G965F), Galaxy S10e (SM-G970F) and Galaxy S10 (SM-G973F)."));
             return results;
         }
         results.Add(new("model", "Phone model",

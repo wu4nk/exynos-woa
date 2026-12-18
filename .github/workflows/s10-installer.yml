@@ -1,0 +1,69 @@
+name: s10-installer
+
+# Builds the installer (Galaxy S9+ / S10) on the beyond1lte-port branch: Core tests,
+# then a self-contained app for x64 and ARM64 PCs, uploaded as workflow artifacts.
+# A tag s10-installer-v* also publishes them, plus the S10 WinRE recovery built from
+# the official TWRP with the open fonts, as a GitHub release.
+on:
+  push:
+    branches: [beyond1lte-port]
+    paths: ["installer/**", "tools/twrp-winre/**", ".github/workflows/s10-installer.yml"]
+    tags: ["s10-installer-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Official TWRP for the S10 (checked by hash)
+        shell: pwsh
+        run: |
+          $u = 'https://dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img'
+          Invoke-WebRequest $u -OutFile twrp-beyond1lte.img -Headers @{ Referer = "$u.html" }
+          $h = (Get-FileHash twrp-beyond1lte.img -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne '21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c') { throw "TWRP hash $h" }
+          "S10WOA_TWRP_IMAGE=$PWD\twrp-beyond1lte.img" | Out-File $env:GITHUB_ENV -Append
+      - name: Core tests
+        run: dotnet test installer/tests/S9Woa.Installer.Core.Tests/S9Woa.Installer.Core.Tests.csproj -p:Platform=x64 -c Release --nologo
+      - name: S10 WinRE recovery (open fonts)
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python tools/twrp-winre/build.py --device beyond1lte --open-fonts --source twrp-beyond1lte.img --outdir out/twrp
+          python tools/twrp-winre/validate.py out/twrp/ui.zip --release
+      - name: Publish the app
+        shell: pwsh
+        run: |
+          foreach ($a in 'x64', 'ARM64') {
+            $rid = if ($a -eq 'x64') { 'win-x64' } else { 'win-arm64' }
+            dotnet publish installer/src/S9Woa.Installer.App/S9Woa.Installer.App.csproj -c Release -p:Platform=$a -r $rid --nologo -o "out/app-$a"
+            if ($LASTEXITCODE) { throw "publish $a" }
+            New-Item -ItemType Directory -Force "out/app-$a/data" | Out-Null
+            Compress-Archive -Path "out/app-$a/*" -DestinationPath "out/S10WoaInstaller-$a.zip" -Force
+          }
+          Get-ChildItem out/twrp/*.img | Copy-Item -Destination out/
+          Get-ChildItem out/*.zip, out/*.img | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s10-installer
+          path: |
+            out/*.zip
+            out/*.img
+            out/SHA256SUMS
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/s10-installer-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME out/*.zip out/*.img out/SHA256SUMS --title $env:GITHUB_REF_NAME --notes-file installer/RELEASE-S10.md --prerelease

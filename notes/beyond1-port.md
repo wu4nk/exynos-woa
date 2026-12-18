@@ -2008,3 +2008,28 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   star2lte-only: v1 + the device profile must be ported before the S10 installer can build this image itself.
   (4) "Use another operating system" relies on the user's Slot Switcher zip; without it the Install page is only
   TWRP's. (5) Untested on hardware: property text refresh on the home tile, ESP mount (vfat) in this TWRP kernel.
+
+## 2026-12-18 Installer app for the S10 (user: "bạn làm app đi, kệ mẹ nó, đừng hỏi lại")
+- installer/ (S9Woa.Installer, WinUI 3 + Core) extended for beyond1lte; Core builds and its tests run on Linux
+  (dotnet 8, EnableWindowsTargeting): 198 tests, the only failures are the 5 Windows-path tests that also fail on a
+  clean checkout here. The App was compiled against Core with XAML stubs (WindowsAppSDK 2.5.1 projection): 0 errors.
+- Twrp: AndroidBootImage header v1, CpioArchive learned alignment, WinReDevice table (star2lte / beyond1lte:
+  official hash, recovery size, panel, theme + sbin resources, modules, kernel patch), builder picks the device by
+  the base image hash; tools/twrp-winre/devices/beyond1lte embedded. End-to-end test builds the S10 recovery from
+  the official image (S10WOA_TWRP_IMAGE).
+- Flow (all Experimental for beyond1lte, unlock Guided): SupportedTarget SM-G973F (G973FXXSGHWC2, not validated);
+  TwrpProfiles.Beyond1Lte (skin supported); PartitionMap.Beyond1LteDual + For(codename, layout) + GeometryType
+  Codename/Dual/WithIds; Gpt names cut at the first NUL (Samsung Dualboot "cache\0b"), DiskId/PartitionId;
+  GptTypeService.ReadIdsAsync; transfer retargets the BCD to the phone's own GPT ids and types CACHE as ESP;
+  BootConfiguration S10 entry = make-windows' (nointegritychecks on, no numproc cap, nx OptIn, recovery off);
+  PhoneSettings (NoAutoMount, no hiberboot/hibernate; dual "-dual" driver twins; camera packages and "_" folders
+  left out); VbmetaImage.Disabled (avbtool flags 3) flashed with TWRP by Odin on the S10; EnsureS10WinRe writes the
+  WinRE recovery from a running TWRP; S10BootService (WINRUN.FLG off, stay.flg on, UEFILOG collected) and a
+  3-attempt first boot. App: "Keep Android (dual boot)" switch (state Layout), titles mention the S10.
+- Not done: microphone CodecEnable (no offline service key; stays mic-s10.ps1), Wi-Fi firmware (bcm4375, Samsung's
+  files: the user's kit copies them; the installer does not), SetupComplete extras of make-windows (power service,
+  GPU final mode, speaker trim).
+- build-s10.cmd v1.23: S10_INSTALLER=1 builds the UFS driver twice (Exynos9820Ufs single, Exynos9820Ufs-dual).
+- .github/workflows/s10-installer.yml: Windows runner - official S10 TWRP (hash-checked), Core tests, the S10 WinRE
+  image (open fonts, validate --release), dotnet publish x64 + ARM64; a tag s10-installer-v* makes a pre-release.
+  NOT run on a phone.
