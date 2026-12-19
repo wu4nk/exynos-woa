@@ -216,8 +216,10 @@ DEVICES: dict[str, dict] = {
         "bins": [HERE / "devices" / "beyond1lte" / "s10slot" / "s10slot"],
         "anims": HERE / "devices" / "beyond1lte" / "anim",     # spinner + tick frames (mkart.py)
         "splash": HERE / "devices" / "beyond1lte" / "splash.xml",
-        "image": "beyond1lte-winre-recovery-s10-0.4.img",
-        "version": "s10-0.4",                  # also in the home / install stamp of winre.xml
+        # stock pages the S10 theme replaces (renamed <name>_stock in portrait.xml)
+        "override_pages": ["system_readonly"],
+        "image": "beyond1lte-winre-recovery-s10-0.5.img",
+        "version": "s10-0.5",                  # also in the home / install stamp of winre.xml
         "source": "twrp-3.7.0_9-1-beyond1lte.img",
         # dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img.sha256 (2026-12-18)
         "source_sha256": "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c",
@@ -362,6 +364,19 @@ def patch_portrait_xml(xml: str, winre: str) -> tuple[str, int]:
         if name in _pages(new) or name not in _pages(winre):
             raise SystemExit(f"'{name}' must be defined by winre.xml only")
     return new, n
+
+
+def override_pages(portrait: str, winre: str, names: list[str]) -> str:
+    """A device theme replaces a stock page: the stock one is renamed <name>_stock (kept, unreachable), the
+    device's winre.xml must define <name>. beyond1lte: system_readonly (s10-0.5)."""
+    for name in names:
+        tag = f'<page name="{name}">'
+        if portrait.count(tag) != 1:
+            raise SystemExit(f"override {name}: portrait.xml defines it {portrait.count(tag)} time(s), expected 1")
+        if winre.count(tag) != 1:
+            raise SystemExit(f"override {name}: the device winre.xml must define it once")
+        portrait = portrait.replace(tag, f'<page name="{name}_stock">')
+    return portrait
 
 
 # --------------------------------------------------------------------------
@@ -519,6 +534,7 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
         raise SystemExit(f"winre.xml names device animations that are not in {dev.get('anims')}: {missing}")
     ui_new, n_ui = patch_ui_xml(ui, list(dev_art), anim_names)
     portrait_new, n_portrait = patch_portrait_xml(portrait, winre)
+    portrait_new = override_pages(portrait_new, winre, dev.get("override_pages", []))
     splash_new = patch_splash_xml(splash_src)
 
     log(f"  theme     ui.xml {n_ui} reskin op(s), portrait.xml {n_portrait} op(s), "

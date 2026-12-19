@@ -123,7 +123,12 @@ public class WinReBeyond1Tests
             Assert.Contains($"<image name=\"{n}\" filename=\"{n}\" retainaspect=\"1\"/>", uiXml, StringComparison.Ordinal);
             Assert.NotNull(ram.Get($"twres/images/{n}.png"));
         }
-        Assert.Contains("version=s10-0.4", stamp, StringComparison.Ordinal);
+        Assert.Contains("version=s10-0.5", stamp, StringComparison.Ordinal);
+        // s10-0.5: the stock "Keep System Read only?" page is replaced by the S10 auto-answer page
+        var portraitXml = Encoding.UTF8.GetString(ram.Get("twres/portrait.xml")!.Data);
+        Assert.Contains("<page name=\"system_readonly_stock\">", portraitXml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<page name=\"system_readonly\">", portraitXml, StringComparison.Ordinal);
+        Assert.Contains("tw_never_show_system_ro_page=1", winreXml, StringComparison.Ordinal);
         // s10-0.4: spinner + tick animations declared and present, the S10 splash in place
         Assert.Contains("<animation name=\"s10spin\" filename=\"s10spin\" retainaspect=\"1\"/>", uiXml, StringComparison.Ordinal);
         Assert.NotNull(ram.Get("twres/images/s10spin001.png"));

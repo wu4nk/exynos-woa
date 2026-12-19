@@ -2168,3 +2168,18 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   "refused", result fail, nothing written; offline preview of splash / home / confirm / run / done.
 - Review: properties survive between runs, but winre_slot_done is only reached after a run that set slot_result
   first ("running"). NOT booted.
+
+## 2026-12-19 17:45 user (photo: stock "Unmodified System Partition / Keep System Read only?" at TWRP start): "bỏ cái này đi" -> s10-0.5
+- Stock portrait.xml page system_readonly (read from the built ui.zip): checkbox tw_never_show_system_ro_page, Keep
+  Read Only = mountsystemtoggle 1, slider Allow Modifications = mountsystemtoggle 0, both set tw_page_done=1 and go to
+  %tw_back%. TWRP opens it at boot while tw_mount_system_ro is 2 / system never written and the never-show flag is
+  0; on the Windows slot /data is NTFS so TWRP's settings file never keeps the tick -> every boot.
+- build.py override_pages (beyond1lte: system_readonly): the stock page is renamed system_readonly_stock (exactly one
+  required), the device winre.xml must define system_readonly once. C#: WinReDevice.OverridePages, same check.
+- S10 system_readonly: background only + a conditional action (tw_mount_system_ro != -1, always true; same entry
+  mechanism as winre_run): set never-show 1, mountsystemtoggle 0 (= the stock slider, system writable for zips / adb
+  as on a custom ROM), tw_page_done=1, page %tw_back%. Stamp / version s10-0.5.
+- Checks: build 58,253,312 B (sha256 1d8f64c8c6fea009fc60986c6638a56f37d2db2f261f905e358cbc3e74bddb1e), validate --release OK, dotnet 201/206 (baseline 5) incl. new asserts
+  (system_readonly_stock in portrait.xml, no stock system_readonly, never-show action present). NOT booted.
+- Note: the photo shows the stock purple TWRP look; if that recovery was the other slot's (recovery_b, swapped in by a
+  slot switch), it is not the WinRE build - copy WinRE over recovery_b (dd by-name recovery -> recovery_b).

@@ -109,7 +109,7 @@
 				<condition var1="property.s9woa.show" var2="1"/>
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.4  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.5  ·  TWRP %tw_version%</text>
 			</text>
 		</template>
 	</templates>
@@ -328,7 +328,7 @@
 			<text color="%winre_stamp%">
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.4  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.5  ·  TWRP %tw_version%</text>
 			</text>
 
 			<action>
@@ -1184,6 +1184,35 @@
 			<action>
 				<touch key="power"/>
 				<action function="togglebacklight"/>
+			</action>
+		</page>
+
+		<!-- ================= system_readonly (s10-0.5, replaces the stock page) ================= -->
+		<!-- user (2026-12-19, photo of TWRP's "Unmodified System Partition - Keep System Read only?" at every
+		     start): "bỏ cái này đi". TWRP opens this page at boot while tw_mount_system_ro is 2 (ask) or the
+		     system partition was never written, unless tw_never_show_system_ro_page is 1 - and on the Windows
+		     slot /data is NTFS, so TWRP's settings file never keeps the checkbox. This page answers for the
+		     user straight away, the way the stock slider does ("Allow Modifications": zips and adb can write
+		     system, as on any custom ROM), ticks "never show again", and goes on. The conditional action
+		     fires when the page opens (same mechanism as winre_run); tw_mount_system_ro always holds 0/1/2. -->
+		<page name="system_readonly">
+			<background color="%winre_bg%"/>
+			<action>
+				<condition var1="tw_mount_system_ro" op="!=" var2="-1"/>
+				<actions>
+					<action function="set">tw_never_show_system_ro_page=1</action>
+					<action function="mountsystemtoggle">0</action>
+					<action function="set">tw_page_done=1</action>
+					<action function="page">%tw_back%</action>
+				</actions>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<action>
+				<touch key="back"/>
+				<action function="page">main</action>
 			</action>
 		</page>
 
