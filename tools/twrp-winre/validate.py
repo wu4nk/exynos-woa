@@ -30,7 +30,7 @@ WATCHER = HERE / "overlay" / "sbin" / "winre-statuswatch.sh"
 
 # Variables TWRP populates at runtime; they never appear in <variables>.
 RUNTIME_VAR_PREFIXES = ("tw_", "winre_busy_title", "winre_done_title",
-                        "winre_done_sub", "winre_confirm_")
+                        "winre_done_sub", "winre_confirm_", "winre_slot_")
 RUNTIME_VARS = {
     "operation_start_time", "minimum_battery", "battery_level", "current_time",
     "cpu_temp", "simulate_actions", "simulate_fail",
@@ -43,7 +43,8 @@ RUNTIME_VARS = {
 INSTALL_PROPS = {"s9woa.show", "s9woa.mode", "s9woa.label", "s9woa.pct", "s9woa.detail"}
 # Set once per boot by a device's postrecoveryboot.sh, before any WinRE page is
 # entered again (devices/beyond1lte: which system "Continue" starts).
-BOOT_PROPS = {"s10woa.next", "s10woa.other", "s10woa.switch_desc"}
+BOOT_PROPS = {"s10woa.next", "s10woa.other", "s10woa.switch_desc",
+              "s10woa.step", "s10woa.pct", "s10woa.pcttext", "s10woa.slot_result"}
 
 
 def page_animations(root: ET.Element) -> list[ET.Element]:
@@ -482,7 +483,7 @@ def page_coverage(ui: ET.Element, portrait: ET.Element, winre: ET.Element,
     stock_art = {p.stem: p.read_bytes() for p in (HERE / "assets" / "stock").glob("*.png")}
     own_art = {p.stem: p.read_bytes() for p in (HERE / "assets" / "images").glob("*.png")}
     # device art (devices/<codename>/images, e.g. the S10's cards): ours as well
-    for d in sorted((HERE / "devices").glob("*/images")):
+    for d in sorted(list((HERE / "devices").glob("*/images")) + list((HERE / "devices").glob("*/anim"))):
         own_art.update({p.stem: p.read_bytes() for p in d.glob("*.png")})
     for member in sorted(m for m in members if m.startswith("images/") and m.endswith(".png")):
         stem = member[7:-4]

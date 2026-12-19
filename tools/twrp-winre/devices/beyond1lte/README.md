@@ -40,6 +40,14 @@ The image must fit GPT entry 15 `recovery` (67,633,152 B; ~57.8 MB today).
 * The "Installing Windows" screen and its watcher are the shared ones
   (`/tmp/s9woa/status`), so an installer drives it the same way.
 
+Motion (s10-0.4): own splash (`splash.xml`: "Recovery" wordmark bitmap + five-dot
+spinner), the spinner under the console of every running action, and the slot switch
+on its own pages - confirm card, run page (spinner, step text, progress bar and
+percentage bound to `s10woa.step / pct / pcttext` that `slot-switch` sets), done
+page (a tick that draws itself and holds, or a red mark with the failing step).
+Frames are `anim/<name>NNN.png` (mkart.py), declared as one `<animation>` per name
+by both builders.
+
 Slot switch (s10-0.3): the home tile **Use another operating system** switches the
 dual boot slot in place, with the steps of the user's Slot Switcher V5.1 zip
 (david42069 / ExtremeXT): `winre-actions.sh slot-switch` swaps the contents of

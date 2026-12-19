@@ -31,7 +31,10 @@
     <EmbeddedResource Include="..\..\..\tools\twrp-winre\assets\stock\*.png">
       <Link>Twrp\Assets\stock\%(Filename)%(Extension)</Link>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\winre.xml">
+    <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\anim\*.png">
+      <Link>Twrp\Assets\beyond1lte_anim\%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\*.xml">
       <Link>Twrp\Assets\beyond1lte\%(Filename)%(Extension)</Link>
     </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\s10slot\s10slot">

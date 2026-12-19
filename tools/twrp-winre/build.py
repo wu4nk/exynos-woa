@@ -214,8 +214,10 @@ DEVICES: dict[str, dict] = {
         "images": HERE / "devices" / "beyond1lte" / "images",   # card art (devices/beyond1lte/mkart.py)
         # our own static GPT slot renamer (devices/beyond1lte/s10slot, build.sh), /sbin, 0755
         "bins": [HERE / "devices" / "beyond1lte" / "s10slot" / "s10slot"],
-        "image": "beyond1lte-winre-recovery-s10-0.3.img",
-        "version": "s10-0.3",                  # also in the home / install stamp of winre.xml
+        "anims": HERE / "devices" / "beyond1lte" / "anim",     # spinner + tick frames (mkart.py)
+        "splash": HERE / "devices" / "beyond1lte" / "splash.xml",
+        "image": "beyond1lte-winre-recovery-s10-0.4.img",
+        "version": "s10-0.4",                  # also in the home / install stamp of winre.xml
         "source": "twrp-3.7.0_9-1-beyond1lte.img",
         # dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img.sha256 (2026-12-18)
         "source_sha256": "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c",
@@ -312,7 +314,8 @@ def apply_reskin(text: str, file_name: str, ops_path: Path = THEME / "reskin.xml
     return text, n_ops
 
 
-def patch_ui_xml(xml: str, device_images: list[str] | None = None) -> tuple[str, int]:
+def patch_ui_xml(xml: str, device_images: list[str] | None = None,
+                 device_anims: list[str] | None = None) -> tuple[str, int]:
     """Reskin the stock ui.xml and add the WinRE resources, variables and include."""
     if '<xmlfile name="winre.xml"/>' in xml:
         raise SystemExit("ui.xml already patched - start from a pristine image")
@@ -324,7 +327,9 @@ def patch_ui_xml(xml: str, device_images: list[str] | None = None) -> tuple[str,
     xml = xml.replace(
         '<xmlfile name="portrait.xml"/>',
         '<xmlfile name="portrait.xml"/>\n\t\t<xmlfile name="winre.xml"/>', 1)
-    xml = xml.replace("<resources>", "<resources>\n" + FONT_RESOURCES + images + ANIM_RESOURCES, 1)
+    anims = "".join(f'\t\t<animation name="{n}" filename="{n}" retainaspect="1"/>\n'
+                    for n in sorted(device_anims or []))
+    xml = xml.replace("<resources>", "<resources>\n" + FONT_RESOURCES + images + ANIM_RESOURCES + anims, 1)
     return _inject_vars(xml, "ui.xml", VARS), n
 
 
@@ -501,9 +506,20 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
     missing = sorted(set(re.findall(r'resource="(s10_\w+)"', winre)) - set(dev_art))
     if missing:
         raise SystemExit(f"winre.xml names device images that are not in {dev.get('images')}: {missing}")
-    ui_new, n_ui = patch_ui_xml(ui, list(dev_art))
+    # Device animations (beyond1lte: devices/beyond1lte/anim/<name>NNN.png -> <animation name="<name>">).
+    dev_anim = {p.stem: p.read_bytes() for p in sorted(dev["anims"].glob("*.png"))} if dev.get("anims") else {}
+    anim_names = sorted({re.sub(r"\d{3}$", "", n) for n in dev_anim})
+    for n in anim_names:
+        if f"{n}001" not in dev_anim:
+            raise SystemExit(f"animation {n}: no frame {n}001.png")
+    splash_src = dev.get("splash", THEME / "splash.xml").read_text(encoding="utf-8")
+    used_anims = set(re.findall(r'<resource name="(s10\w+)"/>', winre))
+    missing = sorted(used_anims - set(anim_names))
+    if missing:
+        raise SystemExit(f"winre.xml names device animations that are not in {dev.get('anims')}: {missing}")
+    ui_new, n_ui = patch_ui_xml(ui, list(dev_art), anim_names)
     portrait_new, n_portrait = patch_portrait_xml(portrait, winre)
-    splash_new = patch_splash_xml((THEME / "splash.xml").read_text(encoding="utf-8"))
+    splash_new = patch_splash_xml(splash_src)
 
     log(f"  theme     ui.xml {n_ui} reskin op(s), portrait.xml {n_portrait} op(s), "
         f"winre.xml {len(winre):,} B")
@@ -536,6 +552,8 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
     for n, png in sorted({**icons, **extras}.items()):
         put(f"{twres}/images/{n}.png", png)
     for n, png in sorted(dev_art.items()):
+        put(f"{twres}/images/{n}.png", png)
+    for n, png in sorted(dev_anim.items()):
         put(f"{twres}/images/{n}.png", png)
     for i, png in enumerate(gear_frames, 1):
         put(f"{twres}/images/winrecog{i:03d}.png", png)

@@ -109,7 +109,7 @@
 				<condition var1="property.s9woa.show" var2="1"/>
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.3  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.4  ·  TWRP %tw_version%</text>
 			</text>
 		</template>
 	</templates>
@@ -236,7 +236,7 @@
 			</text>
 
 			<!-- 2 - Use another operating system: switch the dual boot slot (winre-actions.sh slot-switch,
-			     the Slot Switcher V5.1 steps with /sbin/s10slot), then Restart on the output page -->
+			     the Slot Switcher V5.1 steps with /sbin/s10slot): winre_slot_confirm -> _run -> _done (s10-0.4) -->
 			<image>
 				<image resource="s10_card"/>
 				<placement x="108" y="800"/>
@@ -250,21 +250,9 @@
 				<fill color="%winre_clear%"/>
 				<highlight color="#FFFFFF14"/>
 				<actions>
-					<action function="set">tw_operation_state=0</action>
-					<action function="set">tw_back=winre_home</action>
-					<action function="set">tw_has_action2=0</action>
-					<action function="set">tw_terminal_location=/</action>
-					<action function="set">tw_action=terminalcommand</action>
-					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh slot-switch</action>
-					<action function="set">winre_busy_title=Switching the dual boot slot</action>
-					<action function="set">winre_done_title=Slot switched - press Restart</action>
-					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
-					<action function="set">winre_confirm_h=Switch to %property.s10woa.other%</action>
-					<action function="set">winre_confirm_l1=Swaps boot, recovery, dtb and dtbo with the other slot and</action>
-					<action function="set">winre_confirm_l2=renames the slot partitions, like the Slot Switcher zip.</action>
-					<action function="set">winre_confirm_l3=No data is erased. Restart afterwards.</action>
-					<action function="set">winre_confirm_btn=Switch</action>
-					<action function="page">winre_confirm</action>
+					<action function="set">winre_slot_to=%property.s10woa.other%</action>
+					<action function="set">winre_slot_from=%property.s10woa.next%</action>
+					<action function="page">winre_slot_confirm</action>
 				</actions>
 			</button>
 			<image>
@@ -340,7 +328,7 @@
 			<text color="%winre_stamp%">
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.3  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.4  ·  TWRP %tw_version%</text>
 			</text>
 
 			<action>
@@ -1199,6 +1187,291 @@
 			</action>
 		</page>
 
+		<!-- ======================= dual boot switch (s10-0.4) ======================= -->
+		<!-- Confirm -> winre_slot_run (spinner, step, progress bar bound to the properties that
+		     winre-actions.sh slot-switch sets: s10woa.step / s10woa.pct / s10woa.pcttext) -> winre_slot_done
+		     (drawn tick or a red mark, by s10woa.slot_result). Centred placements are worked out for the
+		     1440x3040 panel: spinner 132 centred on (540, 620) -> (474, 564); tick 200 on (540, 600) -> (440, 516). -->
+		<page name="winre_slot_confirm">
+			<background color="%winre_bg%"/>
+
+			<button>
+				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="%winre_hi%"/>
+				<action function="page">winre_home</action>
+			</button>
+			<image>
+				<image resource="winre_ic_back"/>
+				<placement x="%winre_back_x%" y="%winre_back_y%" placement="4"/>
+			</image>
+
+			<text color="%winre_accent_text%">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="262"/>
+				<text>DUAL BOOT</text>
+			</text>
+			<text color="%winre_text%">
+				<font resource="winre_h1"/>
+				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
+				<text>Switch to %winre_slot_to%</text>
+			</text>
+
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="500"/>
+			</image>
+			<image>
+				<image resource="s10_chip_disk"/>
+				<placement x="194" y="600" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<font resource="winre_title"/>
+				<placement x="290" y="554"/>
+				<text>Now: %winre_slot_from%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="290" y="620"/>
+				<text>After the restart: %winre_slot_to%</text>
+			</text>
+
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="760"/>
+				<text>Swaps boot, recovery, dtb and dtbo with the other slot</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%winre_margin%" y="808"/>
+				<text>and renames the slot partitions. No data is erased.</text>
+			</text>
+
+			<image>
+				<image resource="s10_pill"/>
+				<placement x="%winre_margin%" y="%winre_btn_row_y%"/>
+			</image>
+			<button>
+				<placement x="%winre_margin%" y="%winre_btn_row_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Switch</text>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_home</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh slot-switch</action>
+					<action function="set">winre_done_title=Dual boot switch report</action>
+					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
+					<action function="clear"/>
+					<action function="page">winre_slot_run</action>
+				</actions>
+			</button>
+
+			<image>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn2_x%" y="%winre_btn_row_y%"/>
+			</image>
+			<button>
+				<placement x="%winre_btn2_x%" y="%winre_btn_row_y%" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Cancel</text>
+				<action function="page">winre_home</action>
+			</button>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">winre_home</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+		</page>
+
+		<page name="winre_slot_run">
+			<background color="%winre_bg%"/>
+
+			<animation>
+				<placement x="474" y="564"/>
+				<resource name="s10spin"/>
+				<speed fps="30" render="1"/>
+				<loop frame="1"/>
+			</animation>
+
+			<text color="%winre_text%">
+				<font resource="winre_h2"/>
+				<placement x="%center_x%" y="790" placement="5"/>
+				<text>Switching to %winre_slot_to%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="880" placement="5"/>
+				<text>%property.s10woa.step%</text>
+			</text>
+
+			<progressbar>
+				<placement x="108" y="995"/>
+				<resource empty="s10_bar_empty" full="s10_bar_full"/>
+				<data name="property.s10woa.pct"/>
+			</progressbar>
+			<text color="%winre_accent_text%">
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="1040" placement="5"/>
+				<text>%property.s10woa.pcttext%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<font resource="winre_small"/>
+				<placement x="%center_x%" y="1110" placement="5"/>
+				<text>Do not turn off the phone</text>
+			</text>
+
+			<console>
+				<placement x="%winre_margin%" y="1240" w="%winre_tile_w%" h="520"/>
+				<background color="%winre_console_bg%"/>
+				<color foreground="%winre_text_dim%" background="%winre_console_bg%" scroll="%winre_console_bg%"/>
+				<font resource="winre_mono" color="%winre_text_dim%"/>
+				<fastscroll rectcolor="%winre_text_dim%" w="24" rectw="24" recth="108"/>
+			</console>
+
+			<action>
+				<condition var1="tw_operation_state" var2="1"/>
+				<actions>
+					<action function="page">winre_slot_done</action>
+				</actions>
+			</action>
+			<action>
+				<condition var1="tw_has_action2" var2="0"/>
+				<actions>
+					<action function="%tw_action%">%tw_action_param%</action>
+				</actions>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+			<!-- back does nothing while the switch runs -->
+			<action>
+				<touch key="back"/>
+				<action function="page">winre_slot_run</action>
+			</action>
+		</page>
+
+		<page name="winre_slot_done">
+			<background color="%winre_bg%"/>
+
+			<!-- success: the tick draws itself once and holds on its last frame -->
+			<animation>
+				<condition var1="property.s10woa.slot_result" var2="ok"/>
+				<placement x="440" y="516"/>
+				<resource name="s10check"/>
+				<speed fps="30" render="1"/>
+				<loop frame="30"/>
+			</animation>
+			<text color="%winre_text%">
+				<condition var1="property.s10woa.slot_result" var2="ok"/>
+				<font resource="winre_h2"/>
+				<placement x="%center_x%" y="790" placement="5"/>
+				<text>Ready to start %winre_slot_to%</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<condition var1="property.s10woa.slot_result" var2="ok"/>
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="880" placement="5"/>
+				<text>Restart the phone to boot the other slot</text>
+			</text>
+
+			<!-- failure -->
+			<image>
+				<condition var1="property.s10woa.slot_result" op="!=" var2="ok"/>
+				<image resource="s10_fail"/>
+				<placement x="540" y="600" placement="4"/>
+			</image>
+			<text color="%winre_text%">
+				<condition var1="property.s10woa.slot_result" op="!=" var2="ok"/>
+				<font resource="winre_h2"/>
+				<placement x="%center_x%" y="790" placement="5"/>
+				<text>The switch did not finish</text>
+			</text>
+			<text color="%winre_text_dim%">
+				<condition var1="property.s10woa.slot_result" op="!=" var2="ok"/>
+				<font resource="winre_body"/>
+				<placement x="%center_x%" y="880" placement="5"/>
+				<text>%property.s10woa.step%</text>
+			</text>
+
+			<image>
+				<condition var1="property.s10woa.slot_result" var2="ok"/>
+				<image resource="s10_pill"/>
+				<placement x="%winre_margin%" y="1000"/>
+			</image>
+			<button>
+				<condition var1="property.s10woa.slot_result" var2="ok"/>
+				<placement x="%winre_margin%" y="1000" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Restart</text>
+				<action function="reboot">system</action>
+			</button>
+			<image>
+				<condition var1="property.s10woa.slot_result" op="!=" var2="ok"/>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_margin%" y="1000"/>
+			</image>
+			<button>
+				<condition var1="property.s10woa.slot_result" op="!=" var2="ok"/>
+				<placement x="%winre_margin%" y="1000" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>Home</text>
+				<action function="page">winre_home</action>
+			</button>
+
+			<image>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn2_x%" y="1000"/>
+			</image>
+			<button>
+				<placement x="%winre_btn2_x%" y="1000" w="400" h="110"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
+				<font resource="winre_title" color="%winre_text%"/>
+				<text>View report</text>
+				<actions>
+					<action function="set">tw_back=winre_slot_done</action>
+					<action function="page">winre_output</action>
+				</actions>
+			</button>
+
+			<action>
+				<touch key="back"/>
+				<action function="page">winre_home</action>
+			</action>
+			<action>
+				<touch key="power"/>
+				<action function="togglebacklight"/>
+			</action>
+			<action>
+				<touch key="home"/>
+				<action function="page">main</action>
+			</action>
+		</page>
+
 		<!-- ============================== run ============================= -->
 		<!-- Runs %tw_action% and streams its stdout into the console, then hands
 		     over to winre_output once TWRP reports the operation finished. Same
@@ -1206,6 +1479,14 @@
 		     here: it reboots to Android whenever the script it runs succeeds. -->
 		<page name="winre_run">
 			<background color="%winre_bg%"/>
+
+			<!-- s10-0.4: five-dot spinner under the console while the command runs (132 centred on (540, 1690)) -->
+			<animation>
+				<placement x="474" y="1634"/>
+				<resource name="s10spin"/>
+				<speed fps="30" render="1"/>
+				<loop frame="1"/>
+			</animation>
 
 			<text color="%winre_text%">
 				<font resource="winre_h1"/>

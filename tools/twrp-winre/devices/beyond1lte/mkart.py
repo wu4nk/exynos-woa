@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-"""Card-style art for the Galaxy S10 WinRE screens (s10-0.2, 2026-12-18; user: "thiết kế cái twrp cho nó đẹp tí").
+"""Card-style art and motion (s10-0.4: spinner, tick, bars, splash wordmark) for the Galaxy S10 WinRE screens (s10-0.2, 2026-12-18; user: "thiết kế cái twrp cho nó đẹp tí").
 
 The S10 pages keep the WinRE structure (Choose an option -> Troubleshoot -> Advanced) but draw each option as a
 rounded card with a coloured icon chip and a chevron, and the confirm buttons as rounded pills. Everything here is
@@ -111,6 +111,115 @@ def chevron() -> Image.Image:
     return big.resize((CHEV, CHEV), Image.LANCZOS)
 
 
+# ------------------------------------------------------------------ s10-0.4: motion
+ACCENT = (0x60, 0xCD, 0xFF)
+OK_GREEN = (0x6C, 0xCB, 0x5F)
+FAIL_RED = (0xFF, 0x8A, 0x8A)
+SPIN = 132                  # spinner frame (logical px, retainaspect -> 176 on the panel)
+SPIN_FRAMES = 60
+CHECK = 200
+CHECK_FRAMES = 30
+BAR_W, BAR_H = 864, 12
+FONTS = HERE.parent.parent / "fonts"
+
+
+def _ease(t: float) -> float:
+    """ease-in-out (smoothstep-ish, sharper) on 0..1"""
+    t = max(0.0, min(1.0, t))
+    return t * t * t * (t * (6 * t - 15) + 10)
+
+
+def spinner_frames() -> list[Image.Image]:
+    """Five dots chasing round a ring, each one eased and started a little after the previous one
+    (the classic boot-dots motion, drawn here from geometry)."""
+    import math
+    out = []
+    R = SPIN * SS * 0.40
+    dot = SPIN * SS * 0.055
+    c = SPIN * SS / 2
+    for f in range(SPIN_FRAMES):
+        big = Image.new("RGB", (SPIN * SS, SPIN * SS), PAGE)
+        d = ImageDraw.Draw(big)
+        for k in range(5):
+            t = (f / SPIN_FRAMES - k * 0.045) % 1.0
+            a = -math.pi / 2 + 2 * math.pi * _ease(t)
+            x, y = c + R * math.cos(a), c + R * math.sin(a)
+            d.ellipse((x - dot, y - dot, x + dot, y + dot), fill=(255, 255, 255))
+        out.append(big.resize((SPIN, SPIN), Image.LANCZOS))
+    return out
+
+
+def check_frames() -> list[Image.Image]:
+    """Ring sweeps round, then the tick draws itself; the last frame holds (<loop frame="last">)."""
+    import math
+    out = []
+    S = CHECK * SS
+    w = round(CHECK * SS * 0.05)
+    box = (w, w, S - w, S - w)
+    tick = [(S * 0.30, S * 0.52), (S * 0.44, S * 0.66), (S * 0.71, S * 0.38)]
+    l1 = math.dist(tick[0], tick[1]); l2 = math.dist(tick[1], tick[2])
+    for f in range(CHECK_FRAMES):
+        t = f / (CHECK_FRAMES - 1)
+        big = Image.new("RGB", (S, S), PAGE)
+        d = ImageDraw.Draw(big)
+        ring = _ease(min(1.0, t / 0.55))
+        d.ellipse(box, fill=(0x0F, 0x26, 0x14))
+        if ring > 0:
+            d.arc(box, -90, -90 + 360 * ring, fill=OK_GREEN, width=w)
+        k = _ease(max(0.0, (t - 0.45) / 0.55)) * (l1 + l2)
+        if k > 0:
+            pts = [tick[0]]
+            if k <= l1:
+                pts.append((tick[0][0] + (tick[1][0] - tick[0][0]) * k / l1, tick[0][1] + (tick[1][1] - tick[0][1]) * k / l1))
+            else:
+                k2 = (k - l1) / l2
+                pts += [tick[1], (tick[1][0] + (tick[2][0] - tick[1][0]) * k2, tick[1][1] + (tick[2][1] - tick[1][1]) * k2)]
+            d.line(pts, fill=OK_GREEN, width=round(w * 1.25), joint="curve")
+            for p in (pts[0], pts[-1]):
+                r = w * 1.25 / 2
+                d.ellipse((p[0] - r, p[1] - r, p[0] + r, p[1] + r), fill=OK_GREEN)
+        out.append(big.resize((CHECK, CHECK), Image.LANCZOS))
+    return out
+
+
+def fail_mark() -> Image.Image:
+    S = CHECK * SS
+    w = round(CHECK * SS * 0.05)
+    big = Image.new("RGB", (S, S), PAGE)
+    d = ImageDraw.Draw(big)
+    d.ellipse((w, w, S - w, S - w), fill=(0x2E, 0x10, 0x12), outline=FAIL_RED, width=w)
+    bw = w * 1.3
+    d.rounded_rectangle((S / 2 - bw / 2, S * 0.27, S / 2 + bw / 2, S * 0.60), radius=bw / 2, fill=FAIL_RED)
+    d.ellipse((S / 2 - bw * 0.75, S * 0.68, S / 2 + bw * 0.75, S * 0.68 + bw * 1.5), fill=FAIL_RED)
+    return big.resize((CHECK, CHECK), Image.LANCZOS)
+
+
+def bar(fill) -> Image.Image:
+    return rounded(BAR_W, BAR_H, BAR_H // 2, fill, None, PAGE)
+
+
+def logo() -> Image.Image:
+    """Splash wordmark, rendered from the open fonts in fonts/ (SIL OFL): no text engine runs at splash time."""
+    from PIL import ImageFont
+    W, H = 760, 250
+    big = Image.new("RGB", (W * 2, H * 2), PAGE)
+    d = ImageDraw.Draw(big)
+    f1 = ImageFont.truetype(str(FONTS / "winre-light.ttf"), 96 * 2)
+    f2 = ImageFont.truetype(str(FONTS / "winre-regular.ttf"), 26 * 2)
+    d.text((W, H * 0.80), "Recovery", font=f1, fill=(255, 255, 255), anchor="ms")
+    d.text((W, H * 1.30), "GALAXY S10  ·  WINDOWS ON ARM", font=f2, fill=ACCENT, anchor="ms")
+    return big.resize((W, H), Image.LANCZOS)
+
+
+def build_anims() -> dict[str, Image.Image]:
+    out = {}
+    for i, im in enumerate(spinner_frames(), 1):
+        out[f"s10spin{i:03d}"] = im
+    for i, im in enumerate(check_frames(), 1):
+        out[f"s10check{i:03d}"] = im
+    return out
+
+
 def build() -> dict[str, Image.Image]:
     out = {
         "s10_card": rounded(CARD_W, CARD_H, CARD_R, CARD, CARD_EDGE, PAGE),
@@ -120,6 +229,10 @@ def build() -> dict[str, Image.Image]:
     }
     for name in PALETTE:
         out[f"s10_chip_{name}"] = chip(name)
+    out["s10_fail"] = fail_mark()
+    out["s10_bar_empty"] = bar((0x2A, 0x2E, 0x36))
+    out["s10_bar_full"] = bar(ACCENT)
+    out["s10_logo"] = logo()
     return out
 
 
@@ -130,6 +243,14 @@ def main() -> None:
     for name, img in build().items():
         img.save(OUT / f"{name}.png")
     print(f"{len(list(OUT.glob('s10_*.png')))} images in {OUT}")
+    # animations: devices/beyond1lte/anim/<name>NNN.png, one TWRP <animation> per name (frames load until one is missing)
+    anim = HERE / "anim"
+    anim.mkdir(exist_ok=True)
+    for old in anim.glob("s10*.png"):
+        old.unlink()
+    for name, img in build_anims().items():
+        img.save(anim / f"{name}.png")
+    print(f"{len(list(anim.glob('s10*.png')))} animation frames in {anim}")
 
 
 if __name__ == "__main__":

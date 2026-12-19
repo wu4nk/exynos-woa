@@ -27,7 +27,8 @@ public enum BaseImageKind
 /// </summary>
 public sealed record WinReDevice(string Codename, string OfficialImage, string OfficialSha256, int OfficialBytes,
     long RecoveryBytes, int PanelW, int PanelH, string ThemeResource, string SbinFolder,
-    IReadOnlyList<string> SharedSbin, bool Modules, bool PowerOffPatch, string? Version, string? ImageFolder = null, string? BinFolder = null)
+    IReadOnlyList<string> SharedSbin, bool Modules, bool PowerOffPatch, string? Version, string? ImageFolder = null, string? BinFolder = null,
+    string? AnimFolder = null, string? SplashResource = null)
 {
     public static WinReDevice Star2Lte { get; } = new("star2lte", "twrp-3.7.0_9-0-star2lte.img",
         "f674dab0134f3c929982077b6a3a8de7df209a45c76ead80bc009381bcd835e1", 42_670_080,
@@ -39,7 +40,8 @@ public sealed record WinReDevice(string Codename, string OfficialImage, string O
         "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c", 57_370_624,
         67_633_152, 1440, 3040, "beyond1lte.winre.xml", "beyond1lte_sbin",
         ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"], Modules: false, PowerOffPatch: false,
-        Version: "s10-0.3", ImageFolder: "beyond1lte_images", BinFolder: "beyond1lte_bin");
+        Version: "s10-0.4", ImageFolder: "beyond1lte_images", BinFolder: "beyond1lte_bin",
+        AnimFolder: "beyond1lte_anim", SplashResource: "beyond1lte.splash.xml");
 
     public static IReadOnlyList<WinReDevice> All { get; } = [Star2Lte, Beyond1Lte];
 
@@ -318,10 +320,29 @@ public sealed class WinReTwrpBuilder
         {
             throw new InvalidOperationException($"winre.xml names device images that are not embedded: {string.Join(", ", missingArt)}.");
         }
+        // Device animations (beyond1lte: anim/<name>NNN.png -> <animation name="<name>">).
+        var deviceAnim = device.AnimFolder is null
+            ? new Dictionary<string, byte[]>(StringComparer.Ordinal)
+            : WinReResources.Folder(device.AnimFolder).Where(kv => kv.Key.EndsWith(".png", StringComparison.Ordinal))
+                .ToDictionary(kv => kv.Key[..^4], kv => kv.Value, StringComparer.Ordinal);
+        var animNames = deviceAnim.Keys.Select(k => System.Text.RegularExpressions.Regex.Replace(k, "\\d{3}$", ""))
+            .Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+        foreach (var n in animNames.Where(n => !deviceAnim.ContainsKey(n + "001")))
+        {
+            throw new InvalidOperationException($"Animation {n}: no frame {n}001.png.");
+        }
+        var missingAnims = System.Text.RegularExpressions.Regex.Matches(winre, "<resource name=\"(s10\\w+)\"/>")
+            .Select(m => m.Groups[1].Value).Distinct().Where(n => !animNames.Contains(n)).ToList();
+        if (missingAnims.Count > 0)
+        {
+            throw new InvalidOperationException($"winre.xml names device animations that are not embedded: {string.Join(", ", missingAnims)}.");
+        }
         var (uiNew, uiOps) = WinReTheme.PatchUiXml(ui, vars, icons, reskin,
-            deviceArt.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList());
+            deviceArt.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(), animNames);
         var (portraitNew, portraitOps) = WinReTheme.PatchPortraitXml(portrait, winre, reskin);
-        var splashNew = WinReTheme.PatchSplashXml(WinReResources.ThemeText("splash.xml"), vars);
+        var splashNew = WinReTheme.PatchSplashXml(device.SplashResource is null
+            ? WinReResources.ThemeText("splash.xml")
+            : Encoding.UTF8.GetString(WinReResources.Bytes(device.SplashResource)), vars);
         report?.Add($"theme: ui.xml {uiOps} reskin op(s), portrait.xml {portraitOps} op(s), winre.xml {winre.Length} B");
 
         // Every stock bitmap is replaced by original art under the same name.
@@ -353,7 +374,7 @@ public sealed class WinReTwrpBuilder
         {
             cpio.PutFile($"{twres}/images/{name}", png);
         }
-        foreach (var (name, png) in deviceArt.OrderBy(k => k.Key, StringComparer.Ordinal))
+        foreach (var (name, png) in deviceArt.Concat(deviceAnim).OrderBy(k => k.Key, StringComparer.Ordinal))
         {
             cpio.PutFile($"{twres}/images/{name}.png", png);
         }

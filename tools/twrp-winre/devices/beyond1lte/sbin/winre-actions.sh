@@ -183,33 +183,50 @@ sectors() {
 	if [ -r "$f" ]; then echo $(( $(cat "$f") / 8 )); else echo $(( $(blockdev --getsize64 "$1" 2>/dev/null || wc -c < "$1") / 4096 )); fi
 }
 
+# progress for winre_slot_run (s10-0.4): percent, text, and the result winre_slot_done branches on
+prog() { setprop s10woa.pct "$1"; setprop s10woa.pcttext "$1%"; setprop s10woa.step "$2"; }
+fail() { setprop s10woa.step "$1"; setprop s10woa.slot_result fail; echo "$1"; return 1; }
+
 slot_switch() {
+	setprop s10woa.slot_result running
+	prog 0 "Checking the partition table"
+	slot_switch_steps || { [ "$(getprop s10woa.slot_result)" = fail ] || setprop s10woa.slot_result fail; return 1; }
+	prog 100 "Done"
+	setprop s10woa.slot_result ok
+}
+
+slot_switch_steps() {
 	echo "Switch the dual boot slot"
 	echo "========================="
 	echo ""
-	disk=$(disk_of) || { echo "No boot partition found. Nothing was changed."; return 1; }
-	[ -x /sbin/s10slot ] || { echo "/sbin/s10slot is missing. Nothing was changed."; return 1; }
-	[ -n "$(part userdata_b)" ] || { echo "No userdata_b: this phone is single boot. Nothing was changed."; return 1; }
+	disk=$(disk_of) || { fail "No boot partition found. Nothing was changed."; return 1; }
+	[ -x /sbin/s10slot ] || { fail "/sbin/s10slot is missing. Nothing was changed."; return 1; }
+	[ -n "$(part userdata_b)" ] || { fail "No second slot: this phone is single boot. Nothing was changed."; return 1; }
 	if is_ntfs "$(part userdata)"; then from=Windows; to=Android; else from=Android; to=Windows; fi
 	echo "Disk: $disk   now: $from   after the switch: $to"
 	echo ""
 	echo "-- planned GPT renames ----------------------------------------"
-	/sbin/s10slot switch "$disk" --dry-run || { echo "Nothing was changed."; return 1; }
+	/sbin/s10slot switch "$disk" --dry-run || { fail "The partition table was refused. Nothing was changed."; return 1; }
+	prog 5 "Partition table checked"
 	echo ""
 	echo "-- swapping boot / recovery / dtb / dtbo ----------------------"
 	mkdir -p /tmp/s10slot
+	i=0
 	for n in boot recovery dtb dtbo; do
+		base=$((5 + i * 20)); i=$((i + 1))
 		a=$(part "$n"); b=$(part "${n}_b")
 		if [ -z "$a" ] || [ -z "$b" ]; then echo "$n: no ${n}_b, skipped"; continue; fi
 		sa=$(sectors "$a"); sb=$(sectors "$b"); c=$sa; [ "$sb" -lt "$c" ] && c=$sb
-		dd if="$a" of=/tmp/s10slot/$n.a bs=4096 count="$c" 2>/dev/null || { echo "$n: read failed - stopping, nothing renamed"; return 1; }
+		prog $((base + 2)) "Saving $n"
+		dd if="$a" of=/tmp/s10slot/$n.a bs=4096 count="$c" 2>/dev/null || { fail "$n: read failed - nothing renamed"; return 1; }
+		prog $((base + 8)) "Copying the other slot's $n"
 		if ! copy_part "$b" "$a" "$c"; then
-			echo "$n: copy ${n}_b -> $n FAILED; restoring $n"
-			copy_part /tmp/s10slot/$n.a "$a" "$c"; return 1
+			copy_part /tmp/s10slot/$n.a "$a" "$c"
+			fail "$n: copy ${n}_b -> $n failed; $n restored, nothing renamed"; return 1
 		fi
+		prog $((base + 14)) "Moving $n to the other slot"
 		if ! copy_part /tmp/s10slot/$n.a "$b" "$c"; then
-			echo "$n: copy $n -> ${n}_b FAILED - ${n}_b holds the old $n contents only partly; run Switch again or flash it"
-			return 1
+			fail "$n: copy $n -> ${n}_b failed - see the report"; return 1
 		fi
 		rm -f /tmp/s10slot/$n.a
 		echo "$n <-> ${n}_b swapped and verified ($c x 4 KiB)"
@@ -217,7 +234,8 @@ slot_switch() {
 	echo ""
 	echo "-- GPT ---------------------------------------------------------"
 	sync
-	/sbin/s10slot switch "$disk" || { echo "GPT rename FAILED: boot / recovery / dtb / dtbo are already swapped - run Switch again from TWRP's Install page with the Slot Switcher zip."; return 1; }
+	prog 88 "Renaming the slot partitions"
+	/sbin/s10slot switch "$disk" || { fail "Renaming failed after boot / recovery / dtb / dtbo were swapped - see the report"; return 1; }
 	setprop s10woa.next "$to"
 	setprop s10woa.other "$from"
 	echo ""

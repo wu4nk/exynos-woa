@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+	SPDX-License-Identifier: BSD-2-Clause-Patent
+
+	Galaxy S10 boot splash (s10-0.4; user: "màn hình boot recovery"): the "Recovery" wordmark and the five-dot
+	spinner on black. Same rules as theme/splash.xml: drawn before the main theme is parsed, so no fonts and no text -
+	the wordmark is a bitmap (mkart.py logo(), rendered from the open fonts in fonts/). Both resources are declared
+	here because splash.xml is loaded on its own.
+
+	Placements are top-left, worked out for the 1440x3040 panel (x scales 4/3, y 3040/1920, retainaspect bitmaps 4/3):
+	  wordmark 760x250 centred on (540, 820)  -> (160, 715)
+	  spinner  132x132 centred on (540, 1080) -> (474, 1024)
+	The builder injects the shared WinRE <variable> block (winre_bg).
+-->
+<recovery>
+	<details>
+		<resolution width="1080" height="1920"/>
+		<author>TeamWin</author>
+		<title>TWRP</title>
+		<description>Galaxy S10 Windows Recovery splash</description>
+		<themeversion>5</themeversion>
+	</details>
+
+	<resources>
+		<image name="s10_logo" filename="s10_logo" retainaspect="1"/>
+		<animation name="s10spin" filename="s10spin" retainaspect="1"/>
+	</resources>
+
+	<variables>
+		<variable name="screen_width" value="1080"/>
+		<variable name="screen_height" value="1920"/>
+	</variables>
+
+	<pages>
+		<page name="splash">
+			<background color="%winre_bg%"/>
+
+			<image>
+				<image resource="s10_logo"/>
+				<placement x="160" y="715"/>
+			</image>
+
+			<animation>
+				<placement x="474" y="1024"/>
+				<resource name="s10spin"/>
+				<speed fps="30" render="1"/>
+				<loop frame="1"/>
+			</animation>
+		</page>
+	</pages>
+</recovery>

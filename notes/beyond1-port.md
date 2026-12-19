@@ -2145,3 +2145,26 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
 - Checks: build OK (57,845,760 B, sha256 7638d67f31fd9532d2592501fce2b197c8e91ce48f3d562b90c1996f73d1692b), validate --release OK, dotnet 201/206 (Linux baseline 5).
 - Review: the recovery swap follows the zip (identical result whichever tool switched). Order differs from the zip on
   purpose (contents first, names last) so a failed copy leaves the names untouched. NOT run on the phone.
+
+## 2026-12-19 16:37 user: "làm cho nó thanh loading, animation các kiểu đi, chuyển dualboot, màn hình boot recovery" -> s10-0.4
+- mkart.py: spinner (60 frames, five dots eased round a ring with a stagger, 132 px), tick (30 frames: ring sweep then
+  the tick draws; <loop frame="30"> holds the last frame - TWRP's loop frame is 1-based as in the shared theme's
+  loop frame="1"), s10_fail, s10_bar_empty / s10_bar_full (864x12 pill track / accent), s10_logo (splash wordmark
+  rendered from fonts/ - the splash runs before fonts load). Frames -> devices/beyond1lte/anim/ (608 KiB).
+- splash.xml (device): wordmark (160, 715) + spinner (474, 1024) top-left for 1440x3040 (centres (540, 820) /
+  (540, 1080)); declares its own two resources.
+- winre.xml: home tile 2 -> winre_slot_confirm (card Now / After the restart, Switch / Cancel) -> winre_slot_run
+  (spinner, "Switching to X", %property.s10woa.step%, progressbar data property.s10woa.pct, pcttext, small console)
+  -> winre_slot_done (by property.s10woa.slot_result: tick + Restart / View report, or s10_fail + step + Home / View
+  report). winre_run: spinner under the console. Back is a no-op on the run page. Stamp s10-0.4.
+- winre-actions.sh: prog() / fail() set the properties; slot_switch = wrapper (running -> ok / fail) around the steps;
+  percent 0, 5, then 4 parts x (save, copy in, copy out) from 7 to 79, 88 GPT, 100 Done.
+- build.py: DEVICES anims + splash; patch_ui_xml(device_anims); refuses missing <name>001 or an animation winre.xml
+  names but lacks. validate.py: anim frames own art, BOOT_PROPS += step/pct/pcttext/slot_result, runtime prefix
+  winre_slot_. C#: WinReDevice AnimFolder "beyond1lte_anim" + SplashResource "beyond1lte.splash.xml" (csproj embeds
+  anim/*.png and devices/beyond1lte/*.xml), same checks, Version s10-0.4; test asserts animations, frames, splash.
+- Checks: build 58,253,312 B (sha256 3fedb7e814fe5fb940a8cd49aa10a4120c057cd79f178fba9525d958e0ed4262) - slack ~9.4 MB of 67,633,152; validate --release OK; dotnet 201/206
+  (baseline 5); dash run of slot-switch on the fake by-name tree: property sequence 0..100 + ok; corrupted GPT CRC:
+  "refused", result fail, nothing written; offline preview of splash / home / confirm / run / done.
+- Review: properties survive between runs, but winre_slot_done is only reached after a run that set slot_result
+  first ("running"). NOT booted.
