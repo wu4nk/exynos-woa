@@ -133,7 +133,7 @@ internal static partial class WinReTheme
 
     /// <summary>Reskin the stock ui.xml and add the WinRE resources, variables and include.</summary>
     public static (string Xml, int Operations) PatchUiXml(string xml, IReadOnlyDictionary<string, string> vars,
-        IReadOnlyList<string> iconNames, string reskin)
+        IReadOnlyList<string> iconNames, string reskin, IReadOnlyList<string>? deviceImages = null)
     {
         if (xml.Contains("<xmlfile name=\"winre.xml\"/>", StringComparison.Ordinal))
         {
@@ -142,7 +142,7 @@ internal static partial class WinReTheme
         (xml, var ops) = ApplyReskin(xml, "ui.xml", reskin);
 
         var images = new StringBuilder();
-        foreach (var n in iconNames.Concat(ExtraImages))
+        foreach (var n in iconNames.Concat(ExtraImages).Concat(deviceImages ?? []))
         {
             images.Append("\t\t<image name=\"").Append(n).Append("\" filename=\"").Append(n).Append("\" retainaspect=\"1\"/>\n");
         }

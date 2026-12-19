@@ -113,5 +113,16 @@ public class WinReBeyond1Tests
         Assert.Contains("device=beyond1lte", stamp, StringComparison.Ordinal);
         Assert.Contains("fonts=open", stamp, StringComparison.Ordinal);
         Assert.Contains("clear-flag", Encoding.UTF8.GetString(ram.Get("twres/winre.xml")!.Data), StringComparison.Ordinal);
+        // s10-0.2 card art: every s10_* resource the pages name is declared in ui.xml and present as a PNG.
+        var winreXml = Encoding.UTF8.GetString(ram.Get("twres/winre.xml")!.Data);
+        var uiXml = Encoding.UTF8.GetString(ram.Get("twres/ui.xml")!.Data);
+        var named = System.Text.RegularExpressions.Regex.Matches(winreXml, "resource=\"(s10_\\w+)\"").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.Contains("s10_card", named);
+        foreach (var n in named)
+        {
+            Assert.Contains($"<image name=\"{n}\" filename=\"{n}\" retainaspect=\"1\"/>", uiXml, StringComparison.Ordinal);
+            Assert.NotNull(ram.Get($"twres/images/{n}.png"));
+        }
+        Assert.Contains("version=s10-0.2", stamp, StringComparison.Ordinal);
     }
 }

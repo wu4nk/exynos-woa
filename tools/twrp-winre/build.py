@@ -211,8 +211,9 @@ DEVICES: dict[str, dict] = {
         "sbin": [HERE / "devices" / "beyond1lte" / "sbin"],
         "shared_sbin": ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"],
         "modules": [],                         # the S9's RWD1 / P3 records do not exist on the S10
-        "image": "beyond1lte-winre-recovery-s10-0.1.img",
-        "version": "s10-0.1",                  # also in the home / install stamp of winre.xml
+        "images": HERE / "devices" / "beyond1lte" / "images",   # card art (devices/beyond1lte/mkart.py)
+        "image": "beyond1lte-winre-recovery-s10-0.2.img",
+        "version": "s10-0.2",                  # also in the home / install stamp of winre.xml
         "source": "twrp-3.7.0_9-1-beyond1lte.img",
         # dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img.sha256 (2026-12-18)
         "source_sha256": "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c",
@@ -309,7 +310,7 @@ def apply_reskin(text: str, file_name: str, ops_path: Path = THEME / "reskin.xml
     return text, n_ops
 
 
-def patch_ui_xml(xml: str) -> tuple[str, int]:
+def patch_ui_xml(xml: str, device_images: list[str] | None = None) -> tuple[str, int]:
     """Reskin the stock ui.xml and add the WinRE resources, variables and include."""
     if '<xmlfile name="winre.xml"/>' in xml:
         raise SystemExit("ui.xml already patched - start from a pristine image")
@@ -317,7 +318,7 @@ def patch_ui_xml(xml: str) -> tuple[str, int]:
 
     images = "".join(
         f'\t\t<image name="{n}" filename="{n}" retainaspect="1"/>\n'
-        for n in _load_icon_names() + EXTRA_IMAGES)
+        for n in _load_icon_names() + EXTRA_IMAGES + sorted(device_images or []))
     xml = xml.replace(
         '<xmlfile name="portrait.xml"/>',
         '<xmlfile name="portrait.xml"/>\n\t\t<xmlfile name="winre.xml"/>', 1)
@@ -493,7 +494,12 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
         raise SystemExit("no twres/splash.xml in the ramdisk")
 
     winre = dev["theme"].read_text(encoding="utf-8")
-    ui_new, n_ui = patch_ui_xml(ui)
+    # Device art (beyond1lte: the s10_* cards, chips and pills of devices/beyond1lte/mkart.py).
+    dev_art = {p.stem: p.read_bytes() for p in sorted(dev["images"].glob("*.png"))} if dev.get("images") else {}
+    missing = sorted(set(re.findall(r'resource="(s10_\w+)"', winre)) - set(dev_art))
+    if missing:
+        raise SystemExit(f"winre.xml names device images that are not in {dev.get('images')}: {missing}")
+    ui_new, n_ui = patch_ui_xml(ui, list(dev_art))
     portrait_new, n_portrait = patch_portrait_xml(portrait, winre)
     splash_new = patch_splash_xml((THEME / "splash.xml").read_text(encoding="utf-8"))
 
@@ -526,6 +532,8 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
     for n, png in sorted(stock_art.items()):
         put(f"{twres}/images/{n}.png", png)
     for n, png in sorted({**icons, **extras}.items()):
+        put(f"{twres}/images/{n}.png", png)
+    for n, png in sorted(dev_art.items()):
         put(f"{twres}/images/{n}.png", png)
     for i, png in enumerate(gear_frames, 1):
         put(f"{twres}/images/winrecog{i:03d}.png", png)

@@ -481,6 +481,9 @@ def page_coverage(ui: ET.Element, portrait: ET.Element, winre: ET.Element,
     # Images: every bitmap in the theme is ours.
     stock_art = {p.stem: p.read_bytes() for p in (HERE / "assets" / "stock").glob("*.png")}
     own_art = {p.stem: p.read_bytes() for p in (HERE / "assets" / "images").glob("*.png")}
+    # device art (devices/<codename>/images, e.g. the S10's cards): ours as well
+    for d in sorted((HERE / "devices").glob("*/images")):
+        own_art.update({p.stem: p.read_bytes() for p in d.glob("*.png")})
     for member in sorted(m for m in members if m.startswith("images/") and m.endswith(".png")):
         stem = member[7:-4]
         data = zf.read(member)

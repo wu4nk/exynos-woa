@@ -34,6 +34,9 @@
     <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\winre.xml">
       <Link>Twrp\Assets\beyond1lte\%(Filename)%(Extension)</Link>
     </EmbeddedResource>
+    <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\images\*.png">
+      <Link>Twrp\Assets\beyond1lte_images\%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\..\..\tools\twrp-winre\devices\beyond1lte\sbin\*.sh">
       <Link>Twrp\Assets\beyond1lte_sbin\%(Filename)%(Extension)</Link>
     </EmbeddedResource>

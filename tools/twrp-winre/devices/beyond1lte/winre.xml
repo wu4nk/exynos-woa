@@ -108,7 +108,7 @@
 				<condition var1="property.s9woa.show" var2="1"/>
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>beyond1lte | WinRE s10-0.1 | %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.2  ·  TWRP %tw_version%</text>
 			</text>
 		</template>
 	</templates>
@@ -181,6 +181,23 @@
 		<page name="winre_home">
 			<background color="%winre_bg%"/>
 
+			<!-- status line (s10-0.2): clock and battery, TWRP's own variables -->
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="92"/>
+				<text>%tw_time%</text>
+			</text>
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="972" y="92" placement="1"/>
+				<text>Battery %tw_battery%</text>
+			</text>
+
+			<text color="%winre_accent_text%">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="262"/>
+				<text>GALAXY S10  ·  WINDOWS RECOVERY</text>
+			</text>
 			<text color="%winre_text%">
 				<font resource="winre_h1"/>
 				<placement x="%winre_margin%" y="%winre_hdr_y%"/>
@@ -188,92 +205,124 @@
 			</text>
 
 			<!-- 1 - Continue -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="570"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="670" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="570" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_go_system</action>
 			</button>
 			<image>
-				<image resource="winre_ic_continue"/>
-				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+				<image resource="s10_chip_continue"/>
+				<placement x="194" y="670" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<placement x="290" y="624"/>
 				<text>Continue</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<placement x="290" y="690"/>
 				<text>Exit and continue to %property.s10woa.next%</text>
 			</text>
 
 			<!-- 2 - Use another operating system (TWRP Install page) -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="800"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="900" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="800" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">install</action>
 			</button>
 			<image>
-				<image resource="winre_ic_disk"/>
-				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+				<image resource="s10_chip_disk"/>
+				<placement x="194" y="900" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<placement x="290" y="854"/>
 				<text>Use another operating system</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<placement x="290" y="920"/>
 				<text>Flash your dual boot Slot Switcher zip</text>
 			</text>
 
 			<!-- 3 - Troubleshoot -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1030"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1130" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1030" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_troubleshoot</action>
 			</button>
 			<image>
-				<image resource="winre_ic_troubleshoot"/>
-				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+				<image resource="s10_chip_troubleshoot"/>
+				<placement x="194" y="1130" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<placement x="290" y="1084"/>
 				<text>Troubleshoot</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<placement x="290" y="1150"/>
 				<text>Repair the phone, or reset tools and logs</text>
 			</text>
 
 			<!-- 4 - Turn off your PC -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1260"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1360" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1260" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_go_poweroff</action>
 			</button>
 			<image>
-				<image resource="winre_ic_poweroff"/>
-				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+				<image resource="s10_chip_poweroff"/>
+				<placement x="194" y="1360" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r4_solo_y%"/>
+				<placement x="290" y="1346"/>
 				<text>Turn off your PC</text>
 			</text>
 
 			<text color="%winre_stamp%">
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>beyond1lte | WinRE s10-0.1 | %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.2  ·  TWRP %tw_version%</text>
 			</text>
 
 			<action>
@@ -436,6 +485,18 @@
 		<page name="winre_troubleshoot">
 			<background color="%winre_bg%"/>
 
+			<!-- status line (s10-0.2): clock and battery, TWRP's own variables -->
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="92"/>
+				<text>%tw_time%</text>
+			</text>
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="972" y="92" placement="1"/>
+				<text>Battery %tw_battery%</text>
+			</text>
+
 			<button>
 				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
 				<fill color="%winre_clear%"/>
@@ -459,10 +520,18 @@
 			</text>
 
 			<!-- Repair Windows volume -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="570"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="670" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="570" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_troubleshoot</action>
@@ -482,25 +551,33 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_repair"/>
-				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+				<image resource="s10_chip_repair"/>
+				<placement x="194" y="670" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<placement x="290" y="624"/>
 				<text>Repair Windows volume</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<placement x="290" y="690"/>
 				<text>Check the NTFS filesystem Windows boots from</text>
 			</text>
 
 			<!-- Repair boot partitions -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="800"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="900" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="800" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_troubleshoot</action>
@@ -520,25 +597,33 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_disk"/>
-				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+				<image resource="s10_chip_disk"/>
+				<placement x="194" y="900" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<placement x="290" y="854"/>
 				<text>Repair boot partition</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<placement x="290" y="920"/>
 				<text>Check the FAT partition Windows starts from</text>
 			</text>
 
 			<!-- Clear boot flag (\WINRUN.FLG) -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1030"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1130" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1030" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_troubleshoot</action>
@@ -558,39 +643,47 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_ticket"/>
-				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+				<image resource="s10_chip_ticket"/>
+				<placement x="194" y="1130" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<placement x="290" y="1084"/>
 				<text>Clear boot flag</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<placement x="290" y="1150"/>
 				<text>Stop the phone returning here instead of Windows</text>
 			</text>
 
 			<!-- Advanced options -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1260"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1360" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1260" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_advanced</action>
 			</button>
 			<image>
-				<image resource="winre_ic_troubleshoot"/>
-				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+				<image resource="s10_chip_troubleshoot"/>
+				<placement x="194" y="1360" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<placement x="290" y="1314"/>
 				<text>Advanced options</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<placement x="290" y="1380"/>
 				<text>Diagnostics, command prompt and full TWRP</text>
 			</text>
 
@@ -616,6 +709,18 @@
 		<page name="winre_advanced">
 			<background color="%winre_bg%"/>
 
+			<!-- status line (s10-0.2): clock and battery, TWRP's own variables -->
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="92"/>
+				<text>%tw_time%</text>
+			</text>
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="972" y="92" placement="1"/>
+				<text>Battery %tw_battery%</text>
+			</text>
+
 			<button>
 				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
 				<fill color="%winre_clear%"/>
@@ -639,10 +744,18 @@
 			</text>
 
 			<!-- Read the UEFI log -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="570"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="670" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="570" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_advanced</action>
@@ -658,25 +771,33 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_check"/>
-				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+				<image resource="s10_chip_check"/>
+				<placement x="194" y="670" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<placement x="290" y="624"/>
 				<text>Read the UEFI log</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<placement x="290" y="690"/>
 				<text>What the firmware wrote on the last starts</text>
 			</text>
 
 			<!-- Collect diagnostics -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="800"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="900" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="800" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_advanced</action>
@@ -692,64 +813,80 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_save"/>
-				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+				<image resource="s10_chip_save"/>
+				<placement x="194" y="900" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<placement x="290" y="854"/>
 				<text>Collect diagnostics</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<placement x="290" y="920"/>
 				<text>UEFI log, dmesg, partitions and logs to /sdcard/WinRE</text>
 			</text>
 
 			<!-- Command Prompt -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1030"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1130" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1030" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_terminal_location=/tmp</action>
 					<action function="page">terminalcommand</action>
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_debug"/>
-				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+				<image resource="s10_chip_debug"/>
+				<placement x="194" y="1130" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<placement x="290" y="1084"/>
 				<text>Command Prompt</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<placement x="290" y="1150"/>
 				<text>Full busybox shell with the recovery still running</text>
 			</text>
 
 			<!-- More options -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1260"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1360" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1260" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_advanced2</action>
 			</button>
 			<image>
-				<image resource="winre_ic_continue"/>
-				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+				<image resource="s10_chip_continue"/>
+				<placement x="194" y="1360" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<placement x="290" y="1314"/>
 				<text>More options</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<placement x="290" y="1380"/>
 				<text>Crash safety net, full TWRP, Download mode</text>
 			</text>
 
@@ -774,6 +911,18 @@
 		<page name="winre_advanced2">
 			<background color="%winre_bg%"/>
 
+			<!-- status line (s10-0.2): clock and battery, TWRP's own variables -->
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="%winre_margin%" y="92"/>
+				<text>%tw_time%</text>
+			</text>
+			<text color="#8A8F98">
+				<font resource="winre_small"/>
+				<placement x="972" y="92" placement="1"/>
+				<text>Battery %tw_battery%</text>
+			</text>
+
 			<button>
 				<placement x="0" y="%winre_back_hit_y%" w="240" h="180"/>
 				<fill color="%winre_clear%"/>
@@ -792,10 +941,18 @@
 			</text>
 
 			<!-- Keep Windows after a crash (\S10EDIAG\stay.flg) -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="570"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="670" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r1_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="570" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_operation_state=0</action>
 					<action function="set">tw_back=winre_advanced2</action>
@@ -815,86 +972,110 @@
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_check"/>
-				<placement x="%winre_icon_x%" y="%winre_r1_icon_y%" placement="4"/>
+				<image resource="s10_chip_check"/>
+				<placement x="194" y="670" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r1_title_y%"/>
+				<placement x="290" y="624"/>
 				<text>Keep Windows after a crash</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r1_desc_y%"/>
+				<placement x="290" y="690"/>
 				<text>Turn the one trip to recovery on or off</text>
 			</text>
 
 			<!-- Full TWRP interface -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="800"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="900" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r2_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="800" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<actions>
 					<action function="set">tw_clear_destination=twrp_main2</action>
 					<action function="page">clear_vars</action>
 				</actions>
 			</button>
 			<image>
-				<image resource="winre_ic_tools"/>
-				<placement x="%winre_icon_x%" y="%winre_r2_icon_y%" placement="4"/>
+				<image resource="s10_chip_tools"/>
+				<placement x="194" y="900" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r2_title_y%"/>
+				<placement x="290" y="854"/>
 				<text>Full TWRP interface</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r2_desc_y%"/>
+				<placement x="290" y="920"/>
 				<text>Install, backup, restore, mount, partition tools</text>
 			</text>
 
 			<!-- Restart to Download mode -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1030"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1130" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r3_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1030" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_go_download</action>
 			</button>
 			<image>
-				<image resource="winre_ic_download"/>
-				<placement x="%winre_icon_x%" y="%winre_r3_icon_y%" placement="4"/>
+				<image resource="s10_chip_download"/>
+				<placement x="194" y="1130" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r3_title_y%"/>
+				<placement x="290" y="1084"/>
 				<text>Restart to Download mode</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r3_desc_y%"/>
+				<placement x="290" y="1150"/>
 				<text>Odin / Heimdall recovery path if a flash goes wrong</text>
 			</text>
 
 			<!-- Restart to recovery (on the home screen in the star2lte build) -->
+			<image>
+				<image resource="s10_card"/>
+				<placement x="108" y="1260"/>
+			</image>
+			<image>
+				<image resource="s10_chevron"/>
+				<placement x="926" y="1360" placement="4"/>
+			</image>
 			<button>
-				<placement x="%winre_margin%" y="%winre_r4_y%" w="%winre_tile_w%" h="%winre_tile_h%"/>
+				<placement x="108" y="1260" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF14"/>
 				<action function="page">winre_go_recovery</action>
 			</button>
 			<image>
-				<image resource="winre_ic_recovery"/>
-				<placement x="%winre_icon_x%" y="%winre_r4_icon_y%" placement="4"/>
+				<image resource="s10_chip_recovery"/>
+				<placement x="194" y="1360" placement="4"/>
 			</image>
 			<text color="%winre_text%">
 				<font resource="winre_title"/>
-				<placement x="%winre_text_x%" y="%winre_r4_title_y%"/>
+				<placement x="290" y="1314"/>
 				<text>Restart to recovery</text>
 			</text>
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
-				<placement x="%winre_text_x%" y="%winre_r4_desc_y%"/>
+				<placement x="290" y="1380"/>
 				<text>Restart and come straight back to this screen</text>
 			</text>
 
@@ -957,10 +1138,14 @@
 				<text>%winre_confirm_l3%</text>
 			</text>
 
+			<image>
+				<image resource="s10_pill"/>
+				<placement x="%winre_margin%" y="%winre_btn_row_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_margin%" y="%winre_btn_row_y%" w="400" h="110"/>
-				<fill color="%winre_btn%"/>
-				<highlight color="%winre_btn_hi%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>%winre_confirm_btn%</text>
 				<actions>
@@ -969,10 +1154,14 @@
 				</actions>
 			</button>
 
+			<image>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn2_x%" y="%winre_btn_row_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_btn2_x%" y="%winre_btn_row_y%" w="400" h="110"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Cancel</text>
 				<action function="page">%tw_back%</action>
@@ -1087,19 +1276,27 @@
 				<fastscroll rectcolor="%winre_text_dim%" w="24" rectw="24" recth="108"/>
 			</console>
 
+			<image>
+				<image resource="s10_pill"/>
+				<placement x="%winre_margin%" y="%winre_out_btn_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_margin%" y="%winre_out_btn_y%" w="400" h="110"/>
-				<fill color="%winre_btn%"/>
-				<highlight color="%winre_btn_hi%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Back</text>
 				<action function="page">%tw_back%</action>
 			</button>
 
+			<image>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%" w="400" h="110"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Home</text>
 				<action function="page">main</action>
@@ -1368,11 +1565,16 @@
 				<data name="ui_progress"/>
 			</progressbar>
 
+			<image>
+				<condition var1="tw_has_cancel" var2="1"/>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn_mid_x%" y="%winre_out_btn_y%"/>
+			</image>
 			<button>
 				<condition var1="tw_has_cancel" var2="1"/>
 				<placement x="%winre_btn_mid_x%" y="%winre_out_btn_y%" w="400" h="110"/>
-				<fill color="%winre_btn%"/>
-				<highlight color="%winre_btn_hi%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Cancel</text>
 				<action function="%tw_cancel_action%">%tw_cancel_param%</action>
@@ -1452,10 +1654,14 @@
 				<action function="overlay">slideout</action>
 			</button>
 
+			<image>
+				<image resource="s10_pill"/>
+				<placement x="%winre_margin%" y="%winre_out_btn_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_margin%" y="%winre_out_btn_y%" w="400" h="110"/>
-				<fill color="%winre_btn%"/>
-				<highlight color="%winre_btn_hi%"/>
+				<fill color="%winre_clear%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Back</text>
 				<actions>
@@ -1464,10 +1670,14 @@
 				</actions>
 			</button>
 
+			<image>
+				<image resource="s10_pill2"/>
+				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%"/>
+			</image>
 			<button>
 				<placement x="%winre_btn2_x%" y="%winre_out_btn_y%" w="400" h="110"/>
 				<fill color="%winre_clear%"/>
-				<highlight color="%winre_hi%"/>
+				<highlight color="#FFFFFF1F"/>
 				<font resource="winre_title" color="%winre_text%"/>
 				<text>Restart</text>
 				<actions>

@@ -2094,3 +2094,25 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
 - Review: second apply keeps the first backup (otherwise undo would restore the lite state); Defender skipped on
   the first run is still captured in that backup. Risk accepted by the user's request: no antivirus once Defender is
   off (said in the header and the reply). NOT run on the S10.
+
+## 2026-12-19 14:57 user: "bạn thiết kế cái twrp cho nó đẹp tí đc k" -> WinRE TWRP s10-0.2 (card look)
+- devices/beyond1lte/mkart.py (new) -> images/s10_*.png (16): card 864x238 (= logical 200 x 1.1875: images scale by
+  min(4/3, 3040/1920) = 4/3 under retainaspect, placements by 3040/1920 down), chips 120 (glyph 66, one hue per
+  action), chevron 40, pills 400x131 (primary #0067C0, secondary #22252C). All opaque; corners painted in the colour
+  under them (page black / card) - TWRP's upscaler blends RGB without alpha (mkassets.py rule).
+- winre.xml (one-off transform, script not kept): 16 tiles -> card image + chevron + clear button (108, row+10, 864x200,
+  highlight #FFFFFF14), icons -> s10_chip_* at x 194, texts x 290 / title row+64 / desc row+130 / solo row+96;
+  7 400x110 buttons -> pill image + clear button (the accent "Show details" link left as is; the conditional
+  Cancel pill got the same condition on its image); clock/battery line (%tw_time%, %tw_battery% - stock en.xml
+  battery_pct uses it) on home/troubleshoot/advanced/advanced2 (not on the install screen: its odd-text rule);
+  home eyebrow "GALAXY S10 · WINDOWS RECOVERY"; stamps "Galaxy S10 · WinRE s10-0.2 · TWRP %tw_version%".
+- build.py: DEVICES beyond1lte "images", declares sorted device PNGs after icons + extras, copies them, refuses a build
+  whose winre.xml names an s10_* image that is missing; version / image name s10-0.2. validate.py: devices/*/images
+  count as own art. C#: WinReDevice.ImageFolder ("beyond1lte_images", csproj embeds devices/beyond1lte/images/*.png),
+  PatchUiXml(deviceImages), same missing-art check, PutFile; Version s10-0.2. Test: every named s10_* declared +
+  present + version stamp.
+- Checks: build.py --open-fonts OK (57,841,664 B, sha256 c3c86886536219a48f2bcf8768064a3b822f1c14d965f00c8d61ce7dc453c72b); validate --release OK (only the stock
+  partsdcardaction warning); dotnet tests 201/206 (the 5 Linux baseline failures) incl. the end-to-end S10 build;
+  offline preview render (own script, same coordinates / fonts / scale rules) looked right.
+- Review: TWRP font scaling by min scale and retainaspect on device images are assumptions carried over from the
+  shared theme (gears) - NOT booted; if cards come out offset vertically, CARD_H / row offsets are the knobs.
