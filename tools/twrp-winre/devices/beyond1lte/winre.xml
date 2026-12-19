@@ -8,7 +8,8 @@
 	S10 UEFI has no MISC ticket, RWD1 or P3 records - its "come back to recovery
 	once" switch is \WINRUN.FLG on the ESP (BootLogDxe boot pair), and its crash
 	safety net is \S10EDIAG\stay.flg. The dual boot slot is changed with the
-	user's own Slot Switcher zip (Use another operating system -> TWRP Install).
+	home tile Use another operating system (s10-0.3: /sbin/s10slot + dd, the steps
+	of the Slot Switcher V5.1 zip; the zip itself still works from Full TWRP).
 	Scripts: tools/twrp-winre/devices/beyond1lte/sbin. Panel 1440x3040.
 
 	Authored in the stock theme's 1080x1920 logical space so the untouched TWRP
@@ -108,7 +109,7 @@
 				<condition var1="property.s9woa.show" var2="1"/>
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.2  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.3  ·  TWRP %tw_version%</text>
 			</text>
 		</template>
 	</templates>
@@ -234,7 +235,8 @@
 				<text>Exit and continue to %property.s10woa.next%</text>
 			</text>
 
-			<!-- 2 - Use another operating system (TWRP Install page) -->
+			<!-- 2 - Use another operating system: switch the dual boot slot (winre-actions.sh slot-switch,
+			     the Slot Switcher V5.1 steps with /sbin/s10slot), then Restart on the output page -->
 			<image>
 				<image resource="s10_card"/>
 				<placement x="108" y="800"/>
@@ -247,7 +249,23 @@
 				<placement x="108" y="800" w="864" h="200"/>
 				<fill color="%winre_clear%"/>
 				<highlight color="#FFFFFF14"/>
-				<action function="page">install</action>
+				<actions>
+					<action function="set">tw_operation_state=0</action>
+					<action function="set">tw_back=winre_home</action>
+					<action function="set">tw_has_action2=0</action>
+					<action function="set">tw_terminal_location=/</action>
+					<action function="set">tw_action=terminalcommand</action>
+					<action function="set">tw_action_param=/sbin/winre-gui.sh /sbin/winre-actions.sh slot-switch</action>
+					<action function="set">winre_busy_title=Switching the dual boot slot</action>
+					<action function="set">winre_done_title=Slot switched - press Restart</action>
+					<action function="set">winre_done_sub=Full report: /sdcard/WinRE/actions-latest.txt</action>
+					<action function="set">winre_confirm_h=Switch to %property.s10woa.other%</action>
+					<action function="set">winre_confirm_l1=Swaps boot, recovery, dtb and dtbo with the other slot and</action>
+					<action function="set">winre_confirm_l2=renames the slot partitions, like the Slot Switcher zip.</action>
+					<action function="set">winre_confirm_l3=No data is erased. Restart afterwards.</action>
+					<action function="set">winre_confirm_btn=Switch</action>
+					<action function="page">winre_confirm</action>
+				</actions>
 			</button>
 			<image>
 				<image resource="s10_chip_disk"/>
@@ -261,7 +279,7 @@
 			<text color="%winre_text_dim%">
 				<font resource="winre_body"/>
 				<placement x="290" y="920"/>
-				<text>Flash your dual boot Slot Switcher zip</text>
+				<text>%property.s10woa.switch_desc%</text>
 			</text>
 
 			<!-- 3 - Troubleshoot -->
@@ -322,7 +340,7 @@
 			<text color="%winre_stamp%">
 				<font resource="winre_small"/>
 				<placement x="%center_x%" y="%winre_stamp_y%" placement="5"/>
-				<text>Galaxy S10  ·  WinRE s10-0.2  ·  TWRP %tw_version%</text>
+				<text>Galaxy S10  ·  WinRE s10-0.3  ·  TWRP %tw_version%</text>
 			</text>
 
 			<action>

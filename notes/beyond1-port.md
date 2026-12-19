@@ -2116,3 +2116,32 @@ Cross-compiles clean; native debug test (nir_validate on) being built.
   offline preview render (own script, same coordinates / fonts / scale rules) looked right.
 - Review: TWRP font scaling by min scale and retainaspect on device images are assumptions carried over from the
   shared theme (gears) - NOT booted; if cards come out offset vertically, CARD_H / row offsets are the knobs.
+
+## 2026-12-19 15:19 user (Slot_Switcher_V5.1.zip attached): "ban khong them phan chuyen dualboot a" -> WinRE s10-0.3
+- The zip (read, not shipped): update-binary unzips to /tmp/david42069 and runs dualboot.sh (Apache-2.0, david42069 /
+  ExtremeXT) with static parted / jq / bc. Steps: find the disk from by-name/boot; parted -j print; for system vendor
+  product odm cache efs userdata (+ super prism optics if *_b exists) rename X <-> X_b; then dd-swap boot / recovery /
+  dtb / dtbo with *_b through /tmp. Recovery is swapped too (so after a switch the active recovery is the other
+  slot's). The stock TWRP 3.7.0_9-1 ramdisk has no sgdisk / parted (checked: only busybox / toybox).
+- GPT dump (notes/data/beyond1-gpt-dualboot-20261115.bin): Windows-active names "system\0b" etc. (parted leaves the old
+  tail after the NUL); boot 27264..41343 (14080 x 4K) vs boot_b 14081, recovery 16512 vs recovery_b 16519 - sizes
+  differ by a few sectors, so copies use the smaller count (the zip's dd would hit ENOSPC at the end).
+- devices/beyond1lte/s10slot/s10slot.c (new, ours, BSD-2-Clause-Patent): freestanding C, raw syscalls (aarch64 +
+  x86_64), status / switch [--dry-run] / num. Refuses a disk whose primary header or entry CRC is bad, a duplicate
+  name, a layout without the userdata pair, a bad backup header or different backup geometry (all before writing);
+  writes primary entries + header, backup entries + header, fsync, reads both back and compares. Names compared up to
+  the first NUL; new names written with the field zeroed. build.sh: clang -ffreestanding -nostdlib -static, lld.
+- Tests: synthetic full-size sparse disk from the dump + a constructed backup GPT (scratch mkdisk.py / chkdisk.py
+  verify both header and entry CRCs and names): host binary status / dry-run (no change) / switch (names swapped,
+  CRCs OK) / switch back; aarch64 binary under qemu-aarch64-static: same, and two switches give a byte-identical disk
+  to the host run. winre-actions.sh slot-switch run under dash with a fake by-name tree: 4 content swaps verified (md5
+  before/after), GPT renamed.
+- winre-actions.sh: slot-status, slot-switch (dry-run list, content swaps with verify + restore on the first copy's
+  failure, then the GPT; sets s10woa.next / s10woa.other). postrecoveryboot.sh: s10woa.other + s10woa.switch_desc.
+  winre.xml: home tile 2 -> winre_confirm ("Switch to %property.s10woa.other%") -> run -> output (Restart). Stamp
+  s10-0.3. build.py: DEVICES "bins" (aarch64 ELF check), validate.py BOOT_PROPS += other / switch_desc; C#:
+  WinReDevice.BinFolder "beyond1lte_bin" (csproj embeds s10slot), same ELF check, Version s10-0.3; test asserts
+  sbin/s10slot is aarch64 and the slot-switch action is present.
+- Checks: build OK (57,845,760 B, sha256 7638d67f31fd9532d2592501fce2b197c8e91ce48f3d562b90c1996f73d1692b), validate --release OK, dotnet 201/206 (Linux baseline 5).
+- Review: the recovery swap follows the zip (identical result whichever tool switched). Order differs from the zip on
+  purpose (contents first, names last) so a failed copy leaves the names untouched. NOT run on the phone.

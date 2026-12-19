@@ -40,6 +40,17 @@ The image must fit GPT entry 15 `recovery` (67,633,152 B; ~57.8 MB today).
 * The "Installing Windows" screen and its watcher are the shared ones
   (`/tmp/s9woa/status`), so an installer drives it the same way.
 
+Slot switch (s10-0.3): the home tile **Use another operating system** switches the
+dual boot slot in place, with the steps of the user's Slot Switcher V5.1 zip
+(david42069 / ExtremeXT): `winre-actions.sh slot-switch` swaps the contents of
+boot / recovery / dtb / dtbo with their `_b` twins (dd of the smaller size, every
+copy read back and compared, boot restored if the first copy fails), then
+`/sbin/s10slot` swaps the GPT names of every X / X_b pair and rewrites primary and
+backup GPT with fresh CRC32s, verified by reading back. `s10slot` is our own
+freestanding C (no libc, `s10slot/build.sh`, clang + lld), tested against the
+phone's GPT dump on the host and under qemu-aarch64; no parted / jq / bc.
+Restart afterwards (the kernel keeps the old names until then).
+
 Look (s10-0.2): the WinRE pages draw each option as a rounded card with a
 coloured icon chip and a chevron, the confirm buttons as rounded pills, a clock /
 battery line on the menu pages and a "Galaxy S10 - Windows Recovery" eyebrow on

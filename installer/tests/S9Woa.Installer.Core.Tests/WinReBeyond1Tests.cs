@@ -123,6 +123,11 @@ public class WinReBeyond1Tests
             Assert.Contains($"<image name=\"{n}\" filename=\"{n}\" retainaspect=\"1\"/>", uiXml, StringComparison.Ordinal);
             Assert.NotNull(ram.Get($"twres/images/{n}.png"));
         }
-        Assert.Contains("version=s10-0.2", stamp, StringComparison.Ordinal);
+        Assert.Contains("version=s10-0.3", stamp, StringComparison.Ordinal);
+        // s10-0.3: the slot switch tool is in /sbin, executable, aarch64
+        var slot = ram.Get("sbin/s10slot");
+        Assert.NotNull(slot);
+        Assert.Equal(0xB7, slot!.Data[18]);
+        Assert.Contains("slot-switch", winreXml, StringComparison.Ordinal);
     }
 }

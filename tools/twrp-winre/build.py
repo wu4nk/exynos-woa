@@ -212,8 +212,10 @@ DEVICES: dict[str, dict] = {
         "shared_sbin": ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"],
         "modules": [],                         # the S9's RWD1 / P3 records do not exist on the S10
         "images": HERE / "devices" / "beyond1lte" / "images",   # card art (devices/beyond1lte/mkart.py)
-        "image": "beyond1lte-winre-recovery-s10-0.2.img",
-        "version": "s10-0.2",                  # also in the home / install stamp of winre.xml
+        # our own static GPT slot renamer (devices/beyond1lte/s10slot, build.sh), /sbin, 0755
+        "bins": [HERE / "devices" / "beyond1lte" / "s10slot" / "s10slot"],
+        "image": "beyond1lte-winre-recovery-s10-0.3.img",
+        "version": "s10-0.3",                  # also in the home / install stamp of winre.xml
         "source": "twrp-3.7.0_9-1-beyond1lte.img",
         # dl.twrp.me/beyond1lte/twrp-3.7.0_9-1-beyond1lte.img.sha256 (2026-12-18)
         "source_sha256": "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c",
@@ -548,6 +550,11 @@ def build(source: Path, outdir: Path, gears: Path | None = None, device: str = "
         scripts.setdefault(name, SBIN / name)
     for name in sorted(scripts):
         put(f"sbin/{name}", sh(scripts[name]), 0o755)
+    for b in dev.get("bins", []):
+        data = b.read_bytes()
+        if data[:4] != b"\x7fELF" or data[18] != 0xB7:          # EM_AARCH64
+            raise SystemExit(f"{b} is not an aarch64 ELF")
+        put(f"sbin/{b.name}", data, 0o755)
 
     # GPL kernel modules (our own).
     n_mod = 0

@@ -27,7 +27,7 @@ public enum BaseImageKind
 /// </summary>
 public sealed record WinReDevice(string Codename, string OfficialImage, string OfficialSha256, int OfficialBytes,
     long RecoveryBytes, int PanelW, int PanelH, string ThemeResource, string SbinFolder,
-    IReadOnlyList<string> SharedSbin, bool Modules, bool PowerOffPatch, string? Version, string? ImageFolder = null)
+    IReadOnlyList<string> SharedSbin, bool Modules, bool PowerOffPatch, string? Version, string? ImageFolder = null, string? BinFolder = null)
 {
     public static WinReDevice Star2Lte { get; } = new("star2lte", "twrp-3.7.0_9-0-star2lte.img",
         "f674dab0134f3c929982077b6a3a8de7df209a45c76ead80bc009381bcd835e1", 42_670_080,
@@ -39,7 +39,7 @@ public sealed record WinReDevice(string Codename, string OfficialImage, string O
         "21bc9fbcacc330888b94677e503514cf342895b8fff1b2e3169b23e6926d7b5c", 57_370_624,
         67_633_152, 1440, 3040, "beyond1lte.winre.xml", "beyond1lte_sbin",
         ["winre-gui.sh", "winre-statuswatch.sh", "winre-ntfs-watchdog.sh"], Modules: false, PowerOffPatch: false,
-        Version: "s10-0.2", ImageFolder: "beyond1lte_images");
+        Version: "s10-0.3", ImageFolder: "beyond1lte_images", BinFolder: "beyond1lte_bin");
 
     public static IReadOnlyList<WinReDevice> All { get; } = [Star2Lte, Beyond1Lte];
 
@@ -397,6 +397,18 @@ public sealed class WinReTwrpBuilder
         foreach (var (name, data) in scripts)
         {
             cpio.PutFile($"sbin/{name}", NormalizeScript(data), 0x1FF); // 0755
+        }
+        // Device binaries (beyond1lte: s10slot, our static GPT slot renamer), byte for byte, 0755.
+        if (device.BinFolder is not null)
+        {
+            foreach (var (name, data) in WinReResources.Folder(device.BinFolder).OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                if (data.Length < 20 || data[0] != 0x7F || data[1] != (byte)'E' || data[18] != 0xB7)
+                {
+                    throw new InvalidOperationException($"Embedded binary {name} is not an aarch64 ELF.");
+                }
+                cpio.PutFile($"sbin/{name}", data, 0x1FF);
+            }
         }
 
         // GPL kernel modules (ours), baked in (star2lte only: the S10 has no RWD1 / P3 records).

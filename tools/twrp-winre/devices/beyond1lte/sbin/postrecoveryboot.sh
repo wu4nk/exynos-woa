@@ -21,6 +21,16 @@ echo "=== winre self-heal (beyond1lte): $(date 2>/dev/null) ==="
 NEXT=$(active_system)
 setprop s10woa.next "$NEXT"
 echo "active slot starts: $NEXT"
+# the home tile "Use another operating system" (slot switch): what the other slot starts
+if [ -n "$(part userdata_b)" ]; then
+	if [ "$NEXT" = Windows ]; then OTHER=Android; else OTHER=Windows; fi
+	setprop s10woa.other "$OTHER"
+	setprop s10woa.switch_desc "Switch the dual boot slot to $OTHER"
+else
+	setprop s10woa.other ""
+	setprop s10woa.switch_desc "No second slot: this phone is single boot"
+fi
+echo "other slot: $(getprop s10woa.other)"
 
 for zip in /data/media/0/TWRP/theme/ui.zip /data/media/TWRP/theme/ui.zip /sdcard/TWRP/theme/ui.zip; do
 	[ -f "$zip" ] || continue

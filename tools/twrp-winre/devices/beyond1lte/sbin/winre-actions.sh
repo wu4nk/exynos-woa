@@ -18,6 +18,12 @@
 #                   back into Windows, only the second comes here (stay-s10.ps1 on).
 #   stay-off        remove it: every unclean end comes here once (the default).
 #   stay-toggle     on if it is off, off if it is on (the Advanced options tile).
+#   slot-status     the dual boot slots (Samsung Dualboot, David42069 / ExtremeXT layout) and what each starts.
+#   slot-switch     switch the slot exactly as their Slot Switcher zip (V5.1) does: swap the CONTENTS of
+#                   boot / recovery / dtb / dtbo with their *_b twins (dd, each copy read back and compared), then
+#                   swap the GPT names of every X / X_b pair (system vendor product odm cache efs userdata ...)
+#                   with /sbin/s10slot (primary + backup GPT, CRCs, verified). Restart afterwards: the kernel
+#                   keeps the old names until then.
 #
 # Every action prints a plain report that /sbin/winre-gui.sh streams onto the WinRE
 # output page, and saves it to <storage>/WinRE/actions-latest.txt. Nothing here
@@ -144,6 +150,80 @@ stay() {
 	return 0
 }
 
+# ---------------------------------------------------------------- dual boot slots
+disk_of() {
+	b=$(part boot) || return 1
+	[ -n "$b" ] || return 1
+	echo "$b" | sed -r 's|p?[0-9]+$||'
+}
+
+slot_status() {
+	echo "Dual boot slots"
+	echo "==============="
+	echo ""
+	disk=$(disk_of) || { echo "No boot partition found."; return 1; }
+	if [ ! -x /sbin/s10slot ]; then echo "/sbin/s10slot is missing from this recovery."; return 1; fi
+	/sbin/s10slot status "$disk"
+	echo ""
+	a=$(part userdata); b=$(part userdata_b)
+	if [ -z "$b" ]; then echo "No userdata_b: this phone is single boot."; return 0; fi
+	if is_ntfs "$a"; then echo "Active slot starts: Windows   (the other slot: Android)"
+	elif is_ntfs "$b"; then echo "Active slot starts: Android   (the other slot: Windows)"
+	else echo "Neither userdata is NTFS: both slots are Android (or Windows is not installed)."; fi
+}
+
+# copies the first $3 sectors of 4096 B from $1 to $2 and compares them
+copy_part() {
+	dd if="$1" of="$2" bs=4096 count="$3" conv=fsync 2>/dev/null || return 1
+	[ "$(dd if="$1" bs=4096 count="$3" 2>/dev/null | md5sum | cut -d' ' -f1)" = \
+	  "$(dd if="$2" bs=4096 count="$3" 2>/dev/null | md5sum | cut -d' ' -f1)" ]
+}
+sectors() {
+	f=/sys/class/block/$(basename "$1")/size
+	if [ -r "$f" ]; then echo $(( $(cat "$f") / 8 )); else echo $(( $(blockdev --getsize64 "$1" 2>/dev/null || wc -c < "$1") / 4096 )); fi
+}
+
+slot_switch() {
+	echo "Switch the dual boot slot"
+	echo "========================="
+	echo ""
+	disk=$(disk_of) || { echo "No boot partition found. Nothing was changed."; return 1; }
+	[ -x /sbin/s10slot ] || { echo "/sbin/s10slot is missing. Nothing was changed."; return 1; }
+	[ -n "$(part userdata_b)" ] || { echo "No userdata_b: this phone is single boot. Nothing was changed."; return 1; }
+	if is_ntfs "$(part userdata)"; then from=Windows; to=Android; else from=Android; to=Windows; fi
+	echo "Disk: $disk   now: $from   after the switch: $to"
+	echo ""
+	echo "-- planned GPT renames ----------------------------------------"
+	/sbin/s10slot switch "$disk" --dry-run || { echo "Nothing was changed."; return 1; }
+	echo ""
+	echo "-- swapping boot / recovery / dtb / dtbo ----------------------"
+	mkdir -p /tmp/s10slot
+	for n in boot recovery dtb dtbo; do
+		a=$(part "$n"); b=$(part "${n}_b")
+		if [ -z "$a" ] || [ -z "$b" ]; then echo "$n: no ${n}_b, skipped"; continue; fi
+		sa=$(sectors "$a"); sb=$(sectors "$b"); c=$sa; [ "$sb" -lt "$c" ] && c=$sb
+		dd if="$a" of=/tmp/s10slot/$n.a bs=4096 count="$c" 2>/dev/null || { echo "$n: read failed - stopping, nothing renamed"; return 1; }
+		if ! copy_part "$b" "$a" "$c"; then
+			echo "$n: copy ${n}_b -> $n FAILED; restoring $n"
+			copy_part /tmp/s10slot/$n.a "$a" "$c"; return 1
+		fi
+		if ! copy_part /tmp/s10slot/$n.a "$b" "$c"; then
+			echo "$n: copy $n -> ${n}_b FAILED - ${n}_b holds the old $n contents only partly; run Switch again or flash it"
+			return 1
+		fi
+		rm -f /tmp/s10slot/$n.a
+		echo "$n <-> ${n}_b swapped and verified ($c x 4 KiB)"
+	done
+	echo ""
+	echo "-- GPT ---------------------------------------------------------"
+	sync
+	/sbin/s10slot switch "$disk" || { echo "GPT rename FAILED: boot / recovery / dtb / dtbo are already swapped - run Switch again from TWRP's Install page with the Slot Switcher zip."; return 1; }
+	setprop s10woa.next "$to"
+	setprop s10woa.other "$from"
+	echo ""
+	echo "Done. The phone starts $to after a restart. Press Restart."
+}
+
 OUT=$(pick_outdir)
 LOGFILE="$OUT/actions-latest.txt"
 
@@ -156,7 +236,9 @@ run() {
 		stay-on)       stay on ;;
 		stay-off)      stay off ;;
 		stay-toggle)   stay toggle ;;
-		*) echo "usage: winre-actions.sh [repair-volume|repair-boot|clear-flag|uefi-log|stay-on|stay-off|stay-toggle]"; return 2 ;;
+		slot-status)   slot_status ;;
+		slot-switch)   slot_switch ;;
+		*) echo "usage: winre-actions.sh [repair-volume|repair-boot|clear-flag|uefi-log|stay-on|stay-off|stay-toggle|slot-status|slot-switch]"; return 2 ;;
 	esac
 }
 

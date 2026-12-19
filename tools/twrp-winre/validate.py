@@ -43,7 +43,7 @@ RUNTIME_VARS = {
 INSTALL_PROPS = {"s9woa.show", "s9woa.mode", "s9woa.label", "s9woa.pct", "s9woa.detail"}
 # Set once per boot by a device's postrecoveryboot.sh, before any WinRE page is
 # entered again (devices/beyond1lte: which system "Continue" starts).
-BOOT_PROPS = {"s10woa.next"}
+BOOT_PROPS = {"s10woa.next", "s10woa.other", "s10woa.switch_desc"}
 
 
 def page_animations(root: ET.Element) -> list[ET.Element]:
